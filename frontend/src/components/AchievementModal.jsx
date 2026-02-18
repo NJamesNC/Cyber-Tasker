@@ -60,6 +60,9 @@ export const AchievementModal = ({ open, onClose, user, stats }) => {
           <DialogTitle className="font-heading text-2xl tracking-wider text-glow-pink">
             OPERATOR PROFILE
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            View your XP, level, streak, completed tasks, and achievement badges
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6">
