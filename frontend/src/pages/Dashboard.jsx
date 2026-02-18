@@ -395,6 +395,17 @@ const Dashboard = () => {
     <div className="min-h-screen bg-background cyber-grid" data-testid="dashboard">
       <Toaster position="top-right" richColors />
       
+      {/* Focus Mode */}
+      {focusModeOpen && (
+        <FocusMode
+          tasks={tasks}
+          onComplete={handleCompleteTask}
+          onClose={() => setFocusModeOpen(false)}
+          getCategoryName={getCategoryName}
+          getCategoryColor={getCategoryColor}
+        />
+      )}
+      
       {/* Alarm Notification */}
       {activeAlarms.length > 0 && (
         <AlarmNotification 
@@ -422,6 +433,18 @@ const Dashboard = () => {
           </div>
 
           <div className="flex items-center gap-2 md:gap-4">
+            {/* Focus Mode Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFocusModeOpen(true)}
+              className="hidden sm:flex border-neon-cyan text-neon-cyan hover:bg-neon-cyan/10 font-heading tracking-wider"
+              data-testid="focus-mode-btn"
+            >
+              <Crosshair className="w-4 h-4 mr-2" />
+              FOCUS
+            </Button>
+            
             {/* Desktop Stats */}
             <div 
               className="hidden lg:flex items-center gap-4 xl:gap-6 bg-card/50 border border-border/50 px-4 xl:px-6 py-2 clip-cyber cursor-pointer hover:border-primary/50 transition-colors"
