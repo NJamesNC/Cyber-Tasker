@@ -171,13 +171,13 @@ print("Test data cleaned up");
         self.run_test("Logout", "POST", "auth/logout", 200)
 
     def test_task_endpoints(self):
-        """Test task management endpoints including new features"""
+        """Test task management endpoints including new Phase 3 features"""
         print("\n📋 Testing Task Management...")
         
         # Get tasks (should be empty initially)
         success, tasks = self.run_test("Get Tasks", "GET", "tasks", 200)
         
-        # Create a task with recurrence (NEW FEATURE)
+        # Create a task with subtasks (PHASE 3 FEATURE)
         task_data = {
             "title": "Deploy Application",
             "description": "Deploy the application to production",
@@ -185,19 +185,33 @@ print("Test data cleaned up");
             "due_date": (datetime.now() + timedelta(days=1)).isoformat(),
             "alarm_enabled": True,
             "alarm_time": (datetime.now() + timedelta(hours=1)).isoformat(),
-            "recurrence": "daily"  # NEW: Test recurring task
+            "recurrence": "daily",
+            "subtasks": [  # PHASE 3: Test subtasks in task creation
+                {"title": "Run tests", "completed": False},
+                {"title": "Build application", "completed": False},
+                {"title": "Deploy to staging", "completed": False}
+            ]
         }
         
-        success, new_task = self.run_test("Create Recurring Task", "POST", "tasks", 200, task_data)
+        success, new_task = self.run_test("Create Task with Subtasks", "POST", "tasks", 200, task_data)
         
         if success and new_task:
             task_id = new_task.get('task_id')
             
-            # Test search functionality (NEW FEATURE)
+            # Verify subtasks were created
+            if new_task.get('subtasks') and len(new_task['subtasks']) == 3:
+                print("✅ Subtasks created successfully in task")
+                
+                # Test subtask toggle (PHASE 3 FEATURE)
+                subtask_id = new_task['subtasks'][0]['subtask_id']
+                toggle_data = {"completed": True}
+                self.run_test("Toggle Subtask Completion", "PUT", f"tasks/{task_id}/subtasks/{subtask_id}", 200, toggle_data)
+            
+            # Test search functionality
             self.run_test("Search Tasks - Deploy", "GET", "tasks?search=Deploy", 200)
             self.run_test("Search Tasks - Application", "GET", "tasks?search=Application", 200)
             
-            # Test priority filter (NEW FEATURE)
+            # Test priority filter
             self.run_test("Filter Tasks by Priority - High", "GET", "tasks?priority=high", 200)
             self.run_test("Filter Tasks by Priority - Medium", "GET", "tasks?priority=medium", 200)
             
@@ -213,8 +227,10 @@ print("Test data cleaned up");
             if success and result.get('next_recurring_task'):
                 print("✅ Next recurring task created successfully")
             
-            # Delete task
-            self.run_test("Delete Task", "DELETE", f"tasks/{task_id}", 200)
+            # Store task_id for reordering test
+            self.created_task_id = task_id
+            
+            # Don't delete task yet - we need it for reordering test
 
     def test_category_filter(self):
         """Test category filtering (NEW FEATURE)"""
