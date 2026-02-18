@@ -61,6 +61,15 @@ class UserResponse(BaseModel):
     badges: List[str] = []
 
 # Task Models
+class SubtaskCreate(BaseModel):
+    title: str
+    completed: bool = False
+
+class Subtask(BaseModel):
+    subtask_id: str
+    title: str
+    completed: bool = False
+
 class TaskCreate(BaseModel):
     title: str
     description: Optional[str] = ""
@@ -70,6 +79,8 @@ class TaskCreate(BaseModel):
     alarm_time: Optional[str] = None
     alarm_enabled: bool = False
     recurrence: Optional[str] = None  # none, daily, weekly, monthly
+    subtasks: Optional[List[SubtaskCreate]] = []
+    order: Optional[int] = None
 
 class TaskUpdate(BaseModel):
     title: Optional[str] = None
@@ -81,6 +92,8 @@ class TaskUpdate(BaseModel):
     alarm_enabled: Optional[bool] = None
     status: Optional[str] = None
     recurrence: Optional[str] = None
+    subtasks: Optional[List[dict]] = None
+    order: Optional[int] = None
 
 class Task(BaseModel):
     task_id: str
@@ -94,9 +107,31 @@ class Task(BaseModel):
     alarm_time: Optional[str] = None
     alarm_enabled: bool = False
     recurrence: Optional[str] = None
+    subtasks: List[Subtask] = []
+    order: int = 0
     created_at: str
     updated_at: str
     completed_at: Optional[str] = None
+
+# Template Models
+class TemplateCreate(BaseModel):
+    name: str
+    title: str
+    description: Optional[str] = ""
+    category_id: Optional[str] = None
+    priority: str = "medium"
+    subtasks: Optional[List[SubtaskCreate]] = []
+
+class Template(BaseModel):
+    template_id: str
+    user_id: str
+    name: str
+    title: str
+    description: str = ""
+    category_id: Optional[str] = None
+    priority: str = "medium"
+    subtasks: List[Subtask] = []
+    created_at: str
 
 # Category Models
 class CategoryCreate(BaseModel):
