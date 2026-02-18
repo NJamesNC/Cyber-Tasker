@@ -12,6 +12,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../components/ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from '../components/ui/dropdown-menu';
 import { TaskCard } from '../components/TaskCard';
 import { TaskModal } from '../components/TaskModal';
 import { AchievementModal } from '../components/AchievementModal';
@@ -22,13 +29,16 @@ import { TemplatesModal } from '../components/TemplatesModal';
 import { AnalyticsModal } from '../components/AnalyticsModal';
 import { CalendarModal } from '../components/CalendarModal';
 import { WeeklyReviewModal } from '../components/WeeklyReviewModal';
+import { ShareTaskModal } from '../components/ShareTaskModal';
+import { SettingsModal } from '../components/SettingsModal';
+import { exportToPDF, exportToJSON } from '../utils/exportUtils';
 import { Toaster } from '../components/ui/sonner';
 import { toast } from 'sonner';
 import { 
   Plus, LogOut, Zap, Target, Flame, Clock, 
   CheckCircle, Circle, PlayCircle, AlertTriangle,
   User, Search, Filter, Bell, X, FileText, Crosshair, GripVertical,
-  BarChart3, CalendarDays, Award
+  BarChart3, CalendarDays, Award, Settings, Download, Share2, Users
 } from 'lucide-react';
 import {
   DndContext,
