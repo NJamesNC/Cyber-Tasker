@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from './ui/dialog';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -100,6 +101,9 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
           <DialogTitle className="font-heading text-xl md:text-2xl tracking-wider text-glow-pink">
             {task ? 'EDIT TASK' : 'NEW TASK'}
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            {task ? 'Edit your existing task' : 'Create a new task with title, description, category, priority, due date, and optional recurring schedule'}
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6" data-testid="task-form">
