@@ -572,6 +572,16 @@ async def create_next_recurring_task(task: dict, user_id: str):
         new_alarm_time = None
     
     now = datetime.now(timezone.utc).isoformat()
+    
+    # Reset subtasks for recurring task
+    subtasks = []
+    for st in task.get("subtasks", []):
+        subtasks.append({
+            "subtask_id": f"sub_{uuid.uuid4().hex[:8]}",
+            "title": st["title"],
+            "completed": False
+        })
+    
     new_task = {
         "task_id": f"task_{uuid.uuid4().hex[:12]}",
         "user_id": user_id,
@@ -584,6 +594,8 @@ async def create_next_recurring_task(task: dict, user_id: str):
         "alarm_time": new_alarm_time,
         "alarm_enabled": task.get("alarm_enabled", False),
         "recurrence": recurrence,
+        "subtasks": subtasks,
+        "order": task.get("order", 0) + 1000,
         "created_at": now,
         "updated_at": now,
         "completed_at": None
