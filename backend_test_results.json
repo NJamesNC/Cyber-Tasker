@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-02-18T15:16:22.190006",
-  "total_tests": 21,
-  "passed_tests": 21,
+  "timestamp": "2026-02-18T15:42:40.260616",
+  "total_tests": 30,
+  "passed_tests": 30,
   "success_rate": 100.0,
   "test_details": [
     {
@@ -25,7 +25,12 @@
       "details": "Status: 200"
     },
     {
-      "test": "Create Recurring Task",
+      "test": "Create Task with Subtasks",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Toggle Subtask Completion",
       "success": true,
       "details": "Status: 200"
     },
@@ -60,7 +65,47 @@
       "details": "Status: 200"
     },
     {
-      "test": "Delete Task",
+      "test": "Get Templates",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Create Template",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Apply Template",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Delete Template",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Create Second Task",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Reorder Tasks",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Delete First Task",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Delete Second Task",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Delete Applied Task",
       "success": true,
       "details": "Status: 200"
     },
