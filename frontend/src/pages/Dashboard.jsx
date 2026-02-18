@@ -711,23 +711,35 @@ const Dashboard = () => {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-3 md:space-y-4">
-                    {filteredTasks.map((task) => (
-                      <TaskCard
-                        key={task.task_id}
-                        task={task}
-                        categoryName={getCategoryName(task.category_id)}
-                        categoryColor={getCategoryColor(task.category_id)}
-                        onEdit={() => {
-                          setEditingTask(task);
-                          setTaskModalOpen(true);
-                        }}
-                        onDelete={() => handleDeleteTask(task.task_id)}
-                        onComplete={() => handleCompleteTask(task.task_id)}
-                        onStatusChange={(status) => handleUpdateTask(task.task_id, { status })}
-                      />
-                    ))}
-                  </div>
+                  <DndContext 
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext 
+                      items={filteredTasks.map(t => t.task_id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <div className="space-y-3 md:space-y-4">
+                        {filteredTasks.map((task) => (
+                          <SortableTaskCard
+                            key={task.task_id}
+                            task={task}
+                            categoryName={getCategoryName(task.category_id)}
+                            categoryColor={getCategoryColor(task.category_id)}
+                            onEdit={() => {
+                              setEditingTask(task);
+                              setTaskModalOpen(true);
+                            }}
+                            onDelete={() => handleDeleteTask(task.task_id)}
+                            onComplete={() => handleCompleteTask(task.task_id)}
+                            onStatusChange={(status) => handleUpdateTask(task.task_id, { status })}
+                            onSubtaskToggle={handleSubtaskToggle}
+                          />
+                        ))}
+                      </div>
+                    </SortableContext>
+                  </DndContext>
                 )}
               </ScrollArea>
             </TabsContent>
@@ -756,6 +768,14 @@ const Dashboard = () => {
         onClose={() => setAchievementModalOpen(false)}
         user={user}
         stats={stats}
+      />
+
+      {/* Templates Modal */}
+      <TemplatesModal
+        open={templatesModalOpen}
+        onClose={() => setTemplatesModalOpen(false)}
+        categories={categories}
+        onApplyTemplate={handleApplyTemplate}
       />
     </div>
   );
