@@ -1,0 +1,58 @@
+{
+  "timestamp": "2026-02-18T08:40:33.216355",
+  "total_tests": 10,
+  "passed_tests": 8,
+  "success_rate": 80.0,
+  "test_details": [
+    {
+      "test": "API Root",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get Current User",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Logout",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get Tasks",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Create Task",
+      "success": false,
+      "details": "Status: 200 (Expected 201) - Unknown error"
+    },
+    {
+      "test": "Get Categories",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Create Category",
+      "success": false,
+      "details": "Status: 200 (Expected 201) - Unknown error"
+    },
+    {
+      "test": "Get Stats",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get Achievements",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get Alarms",
+      "success": true,
+      "details": "Status: 200"
+    }
+  ]
+}
