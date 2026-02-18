@@ -23,7 +23,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from './ui/popover';
-import { CalendarIcon, Bell, X } from 'lucide-react';
+import { CalendarIcon, Bell, X, Repeat } from 'lucide-react';
 import { format } from 'date-fns';
 
 const priorities = [
@@ -31,6 +31,13 @@ const priorities = [
   { value: 'medium', label: 'MEDIUM', color: 'text-neon-yellow' },
   { value: 'high', label: 'HIGH', color: 'text-neon-orange' },
   { value: 'urgent', label: 'URGENT', color: 'text-destructive' },
+];
+
+const recurrenceOptions = [
+  { value: 'none', label: 'NO REPEAT' },
+  { value: 'daily', label: 'DAILY' },
+  { value: 'weekly', label: 'WEEKLY' },
+  { value: 'monthly', label: 'MONTHLY' },
 ];
 
 export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
@@ -42,6 +49,7 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
     due_date: null,
     alarm_time: null,
     alarm_enabled: false,
+    recurrence: 'none',
   });
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [alarmPickerOpen, setAlarmPickerOpen] = useState(false);
@@ -56,6 +64,7 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
         due_date: task.due_date ? new Date(task.due_date) : null,
         alarm_time: task.alarm_time ? new Date(task.alarm_time) : null,
         alarm_enabled: task.alarm_enabled || false,
+        recurrence: task.recurrence || 'none',
       });
     } else {
       setFormData({
@@ -66,6 +75,7 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
         due_date: null,
         alarm_time: null,
         alarm_enabled: false,
+        recurrence: 'none',
       });
     }
   }, [task, open]);
@@ -77,33 +87,25 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
       ...formData,
       due_date: formData.due_date ? formData.due_date.toISOString() : null,
       alarm_time: formData.alarm_time ? formData.alarm_time.toISOString() : null,
+      recurrence: formData.recurrence === 'none' ? null : formData.recurrence,
     };
     
     onSave(submitData);
   };
 
-  const handleAlarmTimeChange = (date) => {
-    setFormData(prev => ({
-      ...prev,
-      alarm_time: date,
-      alarm_enabled: !!date,
-    }));
-    setAlarmPickerOpen(false);
-  };
-
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="bg-card border-border max-w-lg clip-cyber">
+      <DialogContent className="bg-card border-border max-w-lg clip-cyber max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-heading text-2xl tracking-wider text-glow-pink">
+          <DialogTitle className="font-heading text-xl md:text-2xl tracking-wider text-glow-pink">
             {task ? 'EDIT TASK' : 'NEW TASK'}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6" data-testid="task-form">
+        <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6" data-testid="task-form">
           {/* Title */}
           <div className="space-y-2">
-            <Label htmlFor="title" className="font-mono text-sm text-muted-foreground">
+            <Label htmlFor="title" className="font-mono text-xs md:text-sm text-muted-foreground">
               TITLE *
             </Label>
             <Input
@@ -119,7 +121,7 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
 
           {/* Description */}
           <div className="space-y-2">
-            <Label htmlFor="description" className="font-mono text-sm text-muted-foreground">
+            <Label htmlFor="description" className="font-mono text-xs md:text-sm text-muted-foreground">
               DESCRIPTION
             </Label>
             <Textarea
@@ -127,16 +129,16 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
               value={formData.description}
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
               placeholder="Enter task description..."
-              className="bg-input border-border font-body min-h-[100px]"
+              className="bg-input border-border font-body min-h-[80px] md:min-h-[100px]"
               data-testid="task-description-input"
             />
           </div>
 
           {/* Category & Priority Row */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Category */}
             <div className="space-y-2">
-              <Label className="font-mono text-sm text-muted-foreground">
+              <Label className="font-mono text-xs md:text-sm text-muted-foreground">
                 CATEGORY
               </Label>
               <Select
@@ -168,7 +170,7 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
 
             {/* Priority */}
             <div className="space-y-2">
-              <Label className="font-mono text-sm text-muted-foreground">
+              <Label className="font-mono text-xs md:text-sm text-muted-foreground">
                 PRIORITY
               </Label>
               <Select
@@ -193,55 +195,87 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
             </div>
           </div>
 
-          {/* Due Date */}
-          <div className="space-y-2">
-            <Label className="font-mono text-sm text-muted-foreground">
-              DUE DATE
-            </Label>
-            <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="w-full justify-start text-left font-body bg-input border-border"
-                  data-testid="task-due-date-btn"
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {formData.due_date ? (
-                    format(formData.due_date, 'PPP')
-                  ) : (
-                    <span className="text-muted-foreground">Select due date</span>
-                  )}
-                  {formData.due_date && (
-                    <X 
-                      className="ml-auto h-4 w-4 hover:text-destructive" 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setFormData(prev => ({ ...prev, due_date: null }));
-                      }}
-                    />
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0 bg-card border-border" align="start">
-                <Calendar
-                  mode="single"
-                  selected={formData.due_date}
-                  onSelect={(date) => {
-                    setFormData(prev => ({ ...prev, due_date: date }));
-                    setDatePickerOpen(false);
-                  }}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
+          {/* Due Date & Recurrence Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Due Date */}
+            <div className="space-y-2">
+              <Label className="font-mono text-xs md:text-sm text-muted-foreground">
+                DUE DATE
+              </Label>
+              <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-left font-body bg-input border-border text-sm"
+                    data-testid="task-due-date-btn"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4 flex-shrink-0" />
+                    <span className="truncate">
+                      {formData.due_date ? (
+                        format(formData.due_date, 'MMM d, yyyy')
+                      ) : (
+                        'Select date'
+                      )}
+                    </span>
+                    {formData.due_date && (
+                      <X 
+                        className="ml-auto h-4 w-4 hover:text-destructive flex-shrink-0" 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFormData(prev => ({ ...prev, due_date: null }));
+                        }}
+                      />
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 bg-card border-border" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={formData.due_date}
+                    onSelect={(date) => {
+                      setFormData(prev => ({ ...prev, due_date: date }));
+                      setDatePickerOpen(false);
+                    }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            {/* Recurrence */}
+            <div className="space-y-2">
+              <Label className="font-mono text-xs md:text-sm text-muted-foreground flex items-center gap-2">
+                <Repeat className="w-3 h-3" />
+                REPEAT
+              </Label>
+              <Select
+                value={formData.recurrence}
+                onValueChange={(value) => setFormData(prev => ({ ...prev, recurrence: value }))}
+              >
+                <SelectTrigger className="bg-input border-border font-body" data-testid="task-recurrence-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-card border-border">
+                  {recurrenceOptions.map((r) => (
+                    <SelectItem 
+                      key={r.value} 
+                      value={r.value}
+                      className="font-mono"
+                    >
+                      {r.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {/* Alarm */}
-          <div className="space-y-4">
+          <div className="space-y-4 p-3 md:p-4 bg-muted/30 border border-border/50">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Bell className={`w-4 h-4 ${formData.alarm_enabled ? 'text-primary' : 'text-muted-foreground'}`} />
-                <Label className="font-mono text-sm text-muted-foreground">
+                <Label className="font-mono text-xs md:text-sm text-muted-foreground">
                   SET ALARM
                 </Label>
               </div>
@@ -263,15 +297,17 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
-                    className="w-full justify-start text-left font-body bg-input border-border"
+                    className="w-full justify-start text-left font-body bg-input border-border text-sm"
                     data-testid="task-alarm-time-btn"
                   >
-                    <Bell className="mr-2 h-4 w-4 text-primary" />
-                    {formData.alarm_time ? (
-                      format(formData.alarm_time, 'PPP p')
-                    ) : (
-                      <span className="text-muted-foreground">Select alarm date & time</span>
-                    )}
+                    <Bell className="mr-2 h-4 w-4 text-primary flex-shrink-0" />
+                    <span className="truncate">
+                      {formData.alarm_time ? (
+                        format(formData.alarm_time, 'MMM d, yyyy h:mm a')
+                      ) : (
+                        'Select alarm time'
+                      )}
+                    </span>
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-4 bg-card border-border" align="start">
@@ -297,7 +333,7 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
                       <Label className="font-mono text-xs text-muted-foreground">TIME:</Label>
                       <Input
                         type="time"
-                        className="bg-input border-border font-mono text-sm"
+                        className="bg-input border-border font-mono text-sm flex-1"
                         value={formData.alarm_time ? format(formData.alarm_time, 'HH:mm') : '09:00'}
                         onChange={(e) => {
                           const [hours, minutes] = e.target.value.split(':');
@@ -321,19 +357,19 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
           </div>
 
           {/* Actions */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-border">
+          <div className="flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t border-border">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
-              className="font-heading tracking-wider border-border"
+              className="font-heading tracking-wider border-border order-2 sm:order-1"
               data-testid="task-cancel-btn"
             >
               CANCEL
             </Button>
             <Button
               type="submit"
-              className="btn-cyber bg-primary text-primary-foreground hover:bg-primary/80 font-heading tracking-wider clip-cyber"
+              className="btn-cyber bg-primary text-primary-foreground hover:bg-primary/80 font-heading tracking-wider clip-cyber order-1 sm:order-2"
               data-testid="task-save-btn"
             >
               {task ? 'UPDATE' : 'CREATE'}
