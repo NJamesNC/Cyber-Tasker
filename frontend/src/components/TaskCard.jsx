@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
+import { Checkbox } from './ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,9 +11,11 @@ import {
 } from './ui/dropdown-menu';
 import { 
   MoreVertical, Edit, Trash2, CheckCircle, Clock, 
-  AlertTriangle, Bell, Circle, PlayCircle, Repeat
+  AlertTriangle, Bell, Circle, PlayCircle, Repeat, ChevronDown, ChevronUp, ListChecks
 } from 'lucide-react';
 import { format, isPast, isToday } from 'date-fns';
+
+const API_URL = process.env.REACT_APP_BACKEND_URL;
 
 const priorityConfig = {
   low: { color: 'bg-neon-green/20 text-neon-green border-neon-green/50', label: 'LOW' },
@@ -34,9 +37,11 @@ export const TaskCard = ({
   onEdit, 
   onDelete, 
   onComplete,
-  onStatusChange 
+  onStatusChange,
+  onSubtaskToggle
 }) => {
   const [isHovered, setIsHovered] = useState(false);
+  const [showSubtasks, setShowSubtasks] = useState(false);
   
   const priority = priorityConfig[task.priority] || priorityConfig.medium;
   const status = statusConfig[task.status] || statusConfig.pending;
@@ -47,6 +52,27 @@ export const TaskCard = ({
   const isDueToday = dueDate && isToday(dueDate);
   
   const isCompleted = task.status === 'completed';
+  
+  const subtasks = task.subtasks || [];
+  const completedSubtasks = subtasks.filter(st => st.completed).length;
+  const hasSubtasks = subtasks.length > 0;
+
+  const handleSubtaskToggle = async (subtaskId, currentCompleted) => {
+    try {
+      const response = await fetch(`${API_URL}/api/tasks/${task.task_id}/subtasks/${subtaskId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ completed: !currentCompleted }),
+      });
+      
+      if (response.ok && onSubtaskToggle) {
+        onSubtaskToggle(task.task_id);
+      }
+    } catch (error) {
+      console.error('Error toggling subtask:', error);
+    }
+  };
 
   return (
     <div 
