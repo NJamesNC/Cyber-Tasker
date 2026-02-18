@@ -13,13 +13,14 @@ A Notion-style task manager with a cyberpunk aesthetic featuring neon pink/cyan 
 - Categories/tags management (preset + custom)
 - Priority levels (Low, Medium, High, Urgent)
 - Due dates with calendar picker
-- Alarm/notification system (in-app sound + visual)
+- Alarm/notification system (in-app sound + visual + browser push)
 - Achievement system (XP, levels, badges, streaks)
 - Dashboard with task status overview
 - Google OAuth login (Emergent-managed)
 
 ## What's Been Implemented (Feb 2026)
-### Backend (FastAPI + MongoDB)
+
+### Phase 1 - MVP
 - [x] User authentication with Emergent Google OAuth
 - [x] Session management with httpOnly cookies
 - [x] Task CRUD endpoints (/api/tasks)
@@ -29,54 +30,78 @@ A Notion-style task manager with a cyberpunk aesthetic featuring neon pink/cyan 
 - [x] XP/Level calculation system
 - [x] Streak tracking system
 - [x] Badge unlocking logic
-
-### Frontend (React + Tailwind + Shadcn)
-- [x] Landing page with cyberpunk design
-- [x] Google OAuth login flow
-- [x] Dashboard with bento grid layout
-- [x] Task cards with priority indicators
-- [x] Task creation/edit modal with calendar
-- [x] Category and priority selectors
-- [x] Alarm toggle with date/time picker
-- [x] Achievement modal with badge display
-- [x] XP progress bar
+- [x] Cyberpunk UI with neon glow effects
 - [x] In-app alarm notifications with sound
-- [x] Status filtering tabs (All, Pending, In Progress, Completed)
+
+### Phase 2 - Enhancements (Latest)
+- [x] **Mobile Responsive Design** - Full mobile optimization at 390px+ viewports
+- [x] **Task Search** - Search tasks by title and description
+- [x] **Task Filters** - Filter by category and priority
+- [x] **Recurring Tasks** - Daily, weekly, monthly recurrence options
+- [x] **Browser Push Notifications** - Native browser notifications for alarms
+- [x] **Daily Mission Bonus** - Bonus XP (50 base + 10 per task) for completing all daily tasks
+- [x] **Daily Champion Badge** - New achievement for completing daily missions
+
+### Technical Stack
+- **Frontend**: React + Tailwind CSS + Shadcn/UI
+- **Backend**: FastAPI + MongoDB
+- **Auth**: Emergent Google OAuth
+- **Fonts**: Orbitron (headings), Rajdhani (body), Share Tech Mono (code)
 
 ### Design System
 - Custom CSS with neon glow effects
-- Orbitron font for headings
-- Rajdhani font for body text
 - Sharp/angled clip-path styling
 - Scanline overlay effects
-- Pink (#ff00ff), Cyan (#00ffff), Yellow (#fcee0a) color scheme
+- Colors: Pink (#ff00ff), Cyan (#00ffff), Yellow (#fcee0a)
+
+## API Endpoints
+
+### Auth
+- `POST /api/auth/session` - Exchange session_id for token
+- `GET /api/auth/me` - Get current user
+- `POST /api/auth/logout` - Logout user
+
+### Tasks
+- `GET /api/tasks` - List tasks (supports ?search, ?category_id, ?priority filters)
+- `POST /api/tasks` - Create task (includes recurrence field)
+- `PUT /api/tasks/{id}` - Update task (auto-creates next recurring instance)
+- `DELETE /api/tasks/{id}` - Delete task
+
+### Categories
+- `GET /api/categories` - List user categories
+- `POST /api/categories` - Create category
+- `DELETE /api/categories/{id}` - Delete category
+
+### Stats & Achievements
+- `GET /api/stats` - Get user stats (includes daily_bonus_available)
+- `GET /api/achievements` - Get all achievements with unlock status
+- `POST /api/daily-bonus` - Claim daily mission bonus
+
+### Alarms
+- `GET /api/alarms` - Get tasks with active alarms
 
 ## Prioritized Backlog
 
-### P0 - Critical (Future)
+### P0 - Critical
 - None currently
 
 ### P1 - High Priority
-- Mobile responsive optimization
-- Push notifications (browser)
-- Task recurring/repeating option
-- Category editing capability
-
-### P2 - Medium Priority
 - Task drag-and-drop reordering
 - Subtasks/checklist within tasks
 - Task templates
+
+### P2 - Medium Priority
 - Export tasks to CSV/PDF
-- Dark/light theme toggle
+- Calendar view integration
+- Task analytics dashboard
 
 ### P3 - Nice to Have
 - Team/shared tasks
-- Calendar view integration
-- Task analytics dashboard
 - Custom achievement creation
 - Sound customization for alarms
+- Theme customization
 
-## Technical Architecture
+## Architecture
 ```
 /app/
 ├── backend/
@@ -86,15 +111,15 @@ A Notion-style task manager with a cyberpunk aesthetic featuring neon pink/cyan 
 │   ├── src/
 │   │   ├── context/       # AuthContext
 │   │   ├── pages/         # LandingPage, Dashboard, AuthCallback
-│   │   ├── components/    # TaskCard, TaskModal, AchievementModal, AlarmNotification
+│   │   ├── components/    # TaskCard, TaskModal, AchievementModal, 
+│   │   │                  # AlarmNotification, DailyBonusCard
 │   │   └── index.css      # Cyberpunk theme CSS
 │   └── tailwind.config.js # Custom theme config
 └── auth_testing.md        # Auth testing playbook
 ```
 
 ## Next Action Items
-1. Add mobile responsive breakpoints
-2. Implement task search/filter functionality
-3. Add category edit/update capability
-4. Consider adding task notes/attachments
-5. Implement browser push notifications for alarms
+1. Add task drag-and-drop reordering
+2. Implement subtasks/checklists
+3. Add task templates feature
+4. Consider calendar view integration
