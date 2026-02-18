@@ -422,10 +422,6 @@ async def create_task(task: TaskCreate, request: Request):
         "updated_at": now,
         "completed_at": None
     }
-        "created_at": now,
-        "updated_at": now,
-        "completed_at": None
-    }
     
     await db.tasks.insert_one(new_task)
     new_task.pop("_id", None)
