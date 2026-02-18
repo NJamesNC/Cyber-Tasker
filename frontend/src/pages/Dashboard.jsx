@@ -267,6 +267,60 @@ const Dashboard = () => {
     await handleUpdateTask(taskId, { status: 'completed' });
   };
 
+  // Handle drag end for reordering
+  const handleDragEnd = async (event) => {
+    const { active, over } = event;
+    
+    if (!over || active.id === over.id) return;
+    
+    const oldIndex = filteredTasks.findIndex(t => t.task_id === active.id);
+    const newIndex = filteredTasks.findIndex(t => t.task_id === over.id);
+    
+    const reorderedTasks = arrayMove(filteredTasks, oldIndex, newIndex);
+    
+    // Update local state immediately for responsiveness
+    setTasks(prev => {
+      const otherTasks = prev.filter(t => !filteredTasks.find(ft => ft.task_id === t.task_id));
+      return [...otherTasks, ...reorderedTasks];
+    });
+    
+    // Send reorder to backend
+    try {
+      const taskOrders = reorderedTasks.map((task, idx) => ({
+        task_id: task.task_id,
+        order: idx
+      }));
+      
+      await fetch(`${API_URL}/api/tasks/reorder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ task_orders: taskOrders }),
+      });
+    } catch (error) {
+      console.error('Failed to save order:', error);
+      fetchData(); // Revert on error
+    }
+  };
+
+  // Handle subtask toggle refresh
+  const handleSubtaskToggle = async (taskId) => {
+    // Refresh the specific task
+    try {
+      const response = await fetch(`${API_URL}/api/tasks`, { credentials: 'include' });
+      if (response.ok) {
+        setTasks(await response.json());
+      }
+    } catch (error) {
+      console.error('Error refreshing tasks:', error);
+    }
+  };
+
+  // Handle template apply
+  const handleApplyTemplate = (newTask) => {
+    setTasks(prev => [...prev, newTask]);
+  };
+
   const handleClaimDailyBonus = async () => {
     try {
       const response = await fetch(`${API_URL}/api/daily-bonus`, {
