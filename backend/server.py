@@ -1206,6 +1206,151 @@ async def get_weekly_review(request: Request):
         "user_name": user.get("name", "Operator")
     }
 
+# ============== SHARED TASKS ENDPOINTS ==============
+
+@api_router.get("/shared-tasks")
+async def get_shared_tasks(request: Request):
+    """Get tasks shared with the current user"""
+    user = await get_current_user(request)
+    user_email = user["email"]
+    
+    # Find tasks where user's email is in shared_with array
+    shared_tasks = await db.tasks.find({
+        "shared_with": user_email
+    }, {"_id": 0}).to_list(100)
+    
+    return shared_tasks
+
+@api_router.post("/tasks/{task_id}/share")
+async def share_task(task_id: str, request: Request):
+    """Share a task with other users by email"""
+    user = await get_current_user(request)
+    data = await request.json()
+    emails = data.get("emails", [])
+    
+    task = await db.tasks.find_one(
+        {"task_id": task_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    # Update shared_with list
+    current_shared = task.get("shared_with", [])
+    new_shared = list(set(current_shared + emails))
+    
+    await db.tasks.update_one(
+        {"task_id": task_id},
+        {"$set": {
+            "shared_with": new_shared,
+            "shared_by": user["email"],
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {"message": f"Task shared with {len(emails)} users", "shared_with": new_shared}
+
+@api_router.delete("/tasks/{task_id}/share/{email}")
+async def unshare_task(task_id: str, email: str, request: Request):
+    """Remove sharing for a specific user"""
+    user = await get_current_user(request)
+    
+    task = await db.tasks.find_one(
+        {"task_id": task_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    current_shared = task.get("shared_with", [])
+    if email in current_shared:
+        current_shared.remove(email)
+    
+    await db.tasks.update_one(
+        {"task_id": task_id},
+        {"$set": {"shared_with": current_shared}}
+    )
+    
+    return {"message": f"Stopped sharing with {email}"}
+
+# ============== EXPORT ENDPOINT ==============
+
+@api_router.get("/export")
+async def export_tasks(request: Request, format: str = "json"):
+    """Export all tasks for the user"""
+    user = await get_current_user(request)
+    
+    tasks = await db.tasks.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    categories = await db.categories.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(100)
+    
+    cat_map = {c["category_id"]: c["name"] for c in categories}
+    
+    # Enrich tasks with category names
+    for task in tasks:
+        task["category_name"] = cat_map.get(task.get("category_id"), "Uncategorized")
+    
+    return {
+        "user": {
+            "name": user.get("name"),
+            "email": user.get("email"),
+            "level": user.get("level", 1),
+            "xp": user.get("xp", 0),
+            "streak_days": user.get("streak_days", 0)
+        },
+        "tasks": tasks,
+        "categories": categories,
+        "exported_at": datetime.now(timezone.utc).isoformat()
+    }
+
+# ============== USER SETTINGS ==============
+
+@api_router.get("/settings")
+async def get_user_settings(request: Request):
+    """Get user settings"""
+    user = await get_current_user(request)
+    
+    settings = await db.user_settings.find_one(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not settings:
+        settings = {
+            "user_id": user["user_id"],
+            "default_alarm_sound": "default",
+            "notifications_enabled": True,
+            "theme": "dark"
+        }
+    
+    return settings
+
+@api_router.put("/settings")
+async def update_user_settings(request: Request):
+    """Update user settings"""
+    user = await get_current_user(request)
+    data = await request.json()
+    
+    await db.user_settings.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "user_id": user["user_id"],
+            **data,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        upsert=True
+    )
+    
+    return {"message": "Settings updated"}
+
 # Root endpoint
 @api_router.get("/")
 async def root():
