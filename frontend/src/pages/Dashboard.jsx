@@ -817,6 +817,29 @@ const Dashboard = () => {
         categories={categories}
         onApplyTemplate={handleApplyTemplate}
       />
+
+      {/* Analytics Modal */}
+      <AnalyticsModal
+        open={analyticsModalOpen}
+        onClose={() => setAnalyticsModalOpen(false)}
+      />
+
+      {/* Calendar Modal */}
+      <CalendarModal
+        open={calendarModalOpen}
+        onClose={() => setCalendarModalOpen(false)}
+        onTaskClick={(task) => {
+          setCalendarModalOpen(false);
+          setEditingTask(task);
+          setTaskModalOpen(true);
+        }}
+      />
+
+      {/* Weekly Review Modal */}
+      <WeeklyReviewModal
+        open={weeklyReviewOpen}
+        onClose={() => setWeeklyReviewOpen(false)}
+      />
     </div>
   );
 };
