@@ -82,16 +82,16 @@ export const TaskCard = ({
           </div>
           
           {task.description && (
-            <p className="font-body text-sm text-muted-foreground mb-3 line-clamp-2 ml-8">
+            <p className="font-body text-xs md:text-sm text-muted-foreground mb-3 line-clamp-2 ml-6 md:ml-8">
               {task.description}
             </p>
           )}
           
-          <div className="flex flex-wrap items-center gap-2 ml-8">
+          <div className="flex flex-wrap items-center gap-1.5 md:gap-2 ml-6 md:ml-8">
             {/* Category */}
             <Badge 
               variant="outline" 
-              className="font-mono text-xs border"
+              className="font-mono text-[10px] md:text-xs border"
               style={{ borderColor: categoryColor, color: categoryColor }}
             >
               {categoryName}
@@ -100,32 +100,44 @@ export const TaskCard = ({
             {/* Priority */}
             <Badge 
               variant="outline"
-              className={`font-mono text-xs ${priority.color}`}
+              className={`font-mono text-[10px] md:text-xs ${priority.color}`}
             >
               {priority.label}
             </Badge>
             
-            {/* Status */}
+            {/* Status - Hide on mobile */}
             <Badge 
               variant="outline"
-              className={`font-mono text-xs ${status.color} border-current/50`}
+              className={`font-mono text-[10px] md:text-xs ${status.color} border-current/50 hidden sm:inline-flex`}
             >
               {status.label}
             </Badge>
+            
+            {/* Recurrence badge */}
+            {task.recurrence && task.recurrence !== 'none' && (
+              <Badge 
+                variant="outline"
+                className="font-mono text-[10px] md:text-xs text-secondary border-secondary/50 hidden sm:inline-flex"
+              >
+                {task.recurrence.toUpperCase()}
+              </Badge>
+            )}
             
             {/* Due Date */}
             {dueDate && (
               <Badge 
                 variant="outline"
-                className={`font-mono text-xs flex items-center gap-1
+                className={`font-mono text-[10px] md:text-xs flex items-center gap-1
                   ${isOverdue ? 'text-destructive border-destructive/50' : ''}
                   ${isDueToday && !isOverdue ? 'text-neon-pink border-neon-pink/50' : ''}
                   ${!isOverdue && !isDueToday ? 'text-muted-foreground border-border' : ''}
                 `}
               >
-                <Clock className="w-3 h-3" />
-                {isOverdue ? 'OVERDUE: ' : isDueToday ? 'TODAY: ' : ''}
-                {format(dueDate, 'MMM d, yyyy')}
+                <Clock className="w-2.5 h-2.5 md:w-3 md:h-3" />
+                <span className="hidden sm:inline">
+                  {isOverdue ? 'OVERDUE: ' : isDueToday ? 'TODAY: ' : ''}
+                </span>
+                {format(dueDate, 'MMM d')}
               </Badge>
             )}
           </div>
