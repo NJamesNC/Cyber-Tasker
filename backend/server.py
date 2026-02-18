@@ -462,11 +462,17 @@ async def update_task(task_id: str, task_update: TaskUpdate, request: Request):
     
     updated_task = await db.tasks.find_one({"task_id": task_id}, {"_id": 0})
     
+    # Create next recurring task if applicable
+    next_task = None
+    if task_update.status == "completed" and existing_task.get("recurrence"):
+        next_task = await create_next_recurring_task(existing_task, user["user_id"])
+    
     return {
         "task": updated_task,
         "xp_earned": xp_earned,
         "level_up": level_up,
-        "new_badges": new_badges
+        "new_badges": new_badges,
+        "next_recurring_task": next_task
     }
 
 async def create_next_recurring_task(task: dict, user_id: str):
