@@ -1013,6 +1013,189 @@ async def get_alarms(request: Request):
     
     return tasks_with_alarms
 
+# ============== ANALYTICS ENDPOINTS ==============
+
+@api_router.get("/analytics")
+async def get_analytics(request: Request):
+    """Get comprehensive analytics data for charts"""
+    user = await get_current_user(request)
+    user_id = user["user_id"]
+    
+    # Get last 7 days data
+    today = datetime.now(timezone.utc).date()
+    dates = [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    
+    daily_stats = []
+    for date in dates:
+        completed = await db.tasks.count_documents({
+            "user_id": user_id,
+            "completed_at": {"$regex": f"^{date}"}
+        })
+        created = await db.tasks.count_documents({
+            "user_id": user_id,
+            "created_at": {"$regex": f"^{date}"}
+        })
+        daily_stats.append({
+            "date": date,
+            "day": datetime.fromisoformat(date).strftime("%a"),
+            "completed": completed,
+            "created": created
+        })
+    
+    # Tasks by category
+    category_pipeline = [
+        {"$match": {"user_id": user_id}},
+        {"$group": {"_id": "$category_id", "count": {"$sum": 1}}}
+    ]
+    category_stats = await db.tasks.aggregate(category_pipeline).to_list(20)
+    
+    # Get category names
+    categories = await db.categories.find({"user_id": user_id}, {"_id": 0}).to_list(20)
+    cat_map = {c["category_id"]: c for c in categories}
+    
+    tasks_by_category = []
+    for cat in category_stats:
+        cat_info = cat_map.get(cat["_id"], {"name": "Uncategorized", "color": "#888888"})
+        tasks_by_category.append({
+            "category_id": cat["_id"],
+            "name": cat_info.get("name", "Uncategorized"),
+            "color": cat_info.get("color", "#888888"),
+            "count": cat["count"]
+        })
+    
+    # Tasks by priority
+    priority_pipeline = [
+        {"$match": {"user_id": user_id}},
+        {"$group": {"_id": "$priority", "count": {"$sum": 1}}}
+    ]
+    priority_stats = await db.tasks.aggregate(priority_pipeline).to_list(10)
+    tasks_by_priority = [{"priority": p["_id"], "count": p["count"]} for p in priority_stats]
+    
+    # Completion rate
+    total_tasks = await db.tasks.count_documents({"user_id": user_id})
+    completed_tasks = await db.tasks.count_documents({"user_id": user_id, "status": "completed"})
+    completion_rate = round((completed_tasks / total_tasks * 100) if total_tasks > 0 else 0, 1)
+    
+    # Average tasks per day (last 30 days)
+    thirty_days_ago = (today - timedelta(days=30)).isoformat()
+    tasks_last_30 = await db.tasks.count_documents({
+        "user_id": user_id,
+        "completed_at": {"$gte": thirty_days_ago}
+    })
+    avg_per_day = round(tasks_last_30 / 30, 1)
+    
+    return {
+        "daily_stats": daily_stats,
+        "tasks_by_category": tasks_by_category,
+        "tasks_by_priority": tasks_by_priority,
+        "completion_rate": completion_rate,
+        "avg_per_day": avg_per_day,
+        "total_completed": completed_tasks,
+        "total_tasks": total_tasks
+    }
+
+@api_router.get("/calendar")
+async def get_calendar_data(request: Request, month: Optional[str] = None):
+    """Get tasks organized by date for calendar view"""
+    user = await get_current_user(request)
+    
+    if not month:
+        month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Get all tasks for the month
+    tasks = await db.tasks.find({
+        "user_id": user["user_id"],
+        "due_date": {"$regex": f"^{month}"}
+    }, {"_id": 0}).to_list(500)
+    
+    # Organize by date
+    calendar_data = {}
+    for task in tasks:
+        if task.get("due_date"):
+            date_key = task["due_date"][:10]
+            if date_key not in calendar_data:
+                calendar_data[date_key] = []
+            calendar_data[date_key].append(task)
+    
+    return {
+        "month": month,
+        "tasks_by_date": calendar_data
+    }
+
+@api_router.get("/weekly-review")
+async def get_weekly_review(request: Request):
+    """Get weekly review summary data"""
+    user = await get_current_user(request)
+    user_id = user["user_id"]
+    
+    today = datetime.now(timezone.utc).date()
+    week_start = (today - timedelta(days=today.weekday())).isoformat()
+    week_end = today.isoformat()
+    
+    # Tasks completed this week
+    completed_this_week = await db.tasks.find({
+        "user_id": user_id,
+        "status": "completed",
+        "completed_at": {"$gte": week_start, "$lte": week_end + "T23:59:59"}
+    }, {"_id": 0}).to_list(100)
+    
+    # Calculate XP earned this week (estimate based on tasks)
+    xp_earned = sum(
+        {"low": 10, "medium": 20, "high": 30, "urgent": 50}.get(t.get("priority", "medium"), 20)
+        for t in completed_this_week
+    )
+    
+    # Top categories
+    category_counts = {}
+    for task in completed_this_week:
+        cat_id = task.get("category_id") or "uncategorized"
+        category_counts[cat_id] = category_counts.get(cat_id, 0) + 1
+    
+    categories = await db.categories.find({"user_id": user_id}, {"_id": 0}).to_list(20)
+    cat_map = {c["category_id"]: c["name"] for c in categories}
+    
+    top_categories = sorted(
+        [{"name": cat_map.get(k, "Uncategorized"), "count": v} for k, v in category_counts.items()],
+        key=lambda x: x["count"],
+        reverse=True
+    )[:3]
+    
+    # Streak info
+    streak_days = user.get("streak_days", 0)
+    
+    # Daily breakdown
+    daily_breakdown = []
+    for i in range(7):
+        day_date = (today - timedelta(days=6-i)).isoformat()
+        day_name = (today - timedelta(days=6-i)).strftime("%a")
+        count = sum(1 for t in completed_this_week if t.get("completed_at", "").startswith(day_date))
+        daily_breakdown.append({"day": day_name, "date": day_date, "completed": count})
+    
+    # Motivational message
+    total_completed = len(completed_this_week)
+    if total_completed >= 20:
+        message = "LEGENDARY WEEK! You're on fire!"
+    elif total_completed >= 10:
+        message = "Great productivity! Keep pushing!"
+    elif total_completed >= 5:
+        message = "Solid progress this week!"
+    else:
+        message = "Every task counts. Keep going!"
+    
+    return {
+        "week_start": week_start,
+        "week_end": week_end,
+        "tasks_completed": total_completed,
+        "xp_earned": xp_earned,
+        "streak_days": streak_days,
+        "top_categories": top_categories,
+        "daily_breakdown": daily_breakdown,
+        "motivational_message": message,
+        "level": user.get("level", 1),
+        "total_xp": user.get("xp", 0),
+        "user_name": user.get("name", "Operator")
+    }
+
 # Root endpoint
 @api_router.get("/")
 async def root():
