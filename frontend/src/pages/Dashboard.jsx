@@ -814,12 +814,47 @@ const Dashboard = () => {
                 <TabsTrigger value="completed" className="font-heading tracking-wider text-xs md:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                   DONE
                 </TabsTrigger>
+                <TabsTrigger value="shared" className="font-heading tracking-wider text-xs md:text-sm data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground">
+                  <Users className="w-3 h-3 mr-1" />
+                  SHARED ({sharedTasks.length})
+                </TabsTrigger>
               </TabsList>
             </div>
 
             <TabsContent value={activeTab} className="p-4 md:p-6 pt-4">
               <ScrollArea className="h-[400px] md:h-[500px]">
-                {filteredTasks.length === 0 ? (
+                {activeTab === 'shared' ? (
+                  // Shared Tasks View
+                  sharedTasks.length === 0 ? (
+                    <div className="text-center py-12">
+                      <Users className="w-12 h-12 md:w-16 md:h-16 mx-auto text-muted-foreground mb-4" />
+                      <p className="font-heading text-base md:text-lg text-muted-foreground">NO SHARED TASKS</p>
+                      <p className="font-mono text-xs md:text-sm text-muted-foreground mt-2">
+                        // Tasks shared with you will appear here
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 md:space-y-4">
+                      {sharedTasks.map((task) => (
+                        <div key={task.task_id} className="relative">
+                          <Badge className="absolute -top-2 -right-2 z-10 bg-secondary text-secondary-foreground text-[10px]">
+                            SHARED BY {task.shared_by}
+                          </Badge>
+                          <TaskCard
+                            task={task}
+                            categoryName={getCategoryName(task.category_id)}
+                            categoryColor={getCategoryColor(task.category_id)}
+                            onEdit={() => {}}
+                            onDelete={() => {}}
+                            onComplete={() => {}}
+                            onStatusChange={() => {}}
+                            onSubtaskToggle={() => {}}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )
+                ) : filteredTasks.length === 0 ? (
                   <div className="text-center py-12">
                     <Target className="w-12 h-12 md:w-16 md:h-16 mx-auto text-muted-foreground mb-4" />
                     <p className="font-heading text-base md:text-lg text-muted-foreground">NO TASKS FOUND</p>
@@ -854,6 +889,7 @@ const Dashboard = () => {
                             onComplete={() => handleCompleteTask(task.task_id)}
                             onStatusChange={(status) => handleUpdateTask(task.task_id, { status })}
                             onSubtaskToggle={handleSubtaskToggle}
+                            onShare={() => handleShareTask(task)}
                           />
                         ))}
                       </div>
