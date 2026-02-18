@@ -51,9 +51,11 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
     alarm_time: null,
     alarm_enabled: false,
     recurrence: 'none',
+    subtasks: [],
   });
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [alarmPickerOpen, setAlarmPickerOpen] = useState(false);
+  const [newSubtask, setNewSubtask] = useState('');
 
   useEffect(() => {
     if (task) {
@@ -66,6 +68,7 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
         alarm_time: task.alarm_time ? new Date(task.alarm_time) : null,
         alarm_enabled: task.alarm_enabled || false,
         recurrence: task.recurrence || 'none',
+        subtasks: task.subtasks || [],
       });
     } else {
       setFormData({
@@ -77,9 +80,28 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
         alarm_time: null,
         alarm_enabled: false,
         recurrence: 'none',
+        subtasks: [],
       });
     }
+    setNewSubtask('');
   }, [task, open]);
+
+  const addSubtask = () => {
+    if (newSubtask.trim()) {
+      setFormData(prev => ({
+        ...prev,
+        subtasks: [...prev.subtasks, { title: newSubtask.trim(), completed: false }]
+      }));
+      setNewSubtask('');
+    }
+  };
+
+  const removeSubtask = (index) => {
+    setFormData(prev => ({
+      ...prev,
+      subtasks: prev.subtasks.filter((_, i) => i !== index)
+    }));
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
