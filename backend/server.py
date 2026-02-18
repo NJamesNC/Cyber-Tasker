@@ -69,6 +69,7 @@ class TaskCreate(BaseModel):
     due_date: Optional[str] = None
     alarm_time: Optional[str] = None
     alarm_enabled: bool = False
+    recurrence: Optional[str] = None  # none, daily, weekly, monthly
 
 class TaskUpdate(BaseModel):
     title: Optional[str] = None
@@ -79,6 +80,7 @@ class TaskUpdate(BaseModel):
     alarm_time: Optional[str] = None
     alarm_enabled: Optional[bool] = None
     status: Optional[str] = None
+    recurrence: Optional[str] = None
 
 class Task(BaseModel):
     task_id: str
@@ -91,6 +93,7 @@ class Task(BaseModel):
     due_date: Optional[str] = None
     alarm_time: Optional[str] = None
     alarm_enabled: bool = False
+    recurrence: Optional[str] = None
     created_at: str
     updated_at: str
     completed_at: Optional[str] = None
@@ -316,13 +319,28 @@ async def logout(request: Request, response: Response):
 # ============== TASK ENDPOINTS ==============
 
 @api_router.get("/tasks")
-async def get_tasks(request: Request, status: Optional[str] = None):
-    """Get all tasks for current user"""
+async def get_tasks(
+    request: Request, 
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    category_id: Optional[str] = None,
+    priority: Optional[str] = None
+):
+    """Get all tasks for current user with optional filters"""
     user = await get_current_user(request)
     
     query = {"user_id": user["user_id"]}
     if status:
         query["status"] = status
+    if category_id:
+        query["category_id"] = category_id
+    if priority:
+        query["priority"] = priority
+    if search:
+        query["$or"] = [
+            {"title": {"$regex": search, "$options": "i"}},
+            {"description": {"$regex": search, "$options": "i"}}
+        ]
     
     tasks = await db.tasks.find(query, {"_id": 0}).to_list(1000)
     return tasks
@@ -344,6 +362,7 @@ async def create_task(task: TaskCreate, request: Request):
         "due_date": task.due_date,
         "alarm_time": task.alarm_time,
         "alarm_enabled": task.alarm_enabled,
+        "recurrence": task.recurrence,
         "created_at": now,
         "updated_at": now,
         "completed_at": None
