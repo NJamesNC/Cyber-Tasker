@@ -382,6 +382,44 @@ export const TaskModal = ({ open, onClose, onSave, task, categories }) => {
             )}
           </div>
 
+          {/* Subtasks */}
+          <div className="space-y-2">
+            <Label className="font-mono text-xs md:text-sm text-muted-foreground">
+              SUBTASKS / CHECKLIST
+            </Label>
+            <div className="flex gap-2">
+              <Input
+                value={newSubtask}
+                onChange={(e) => setNewSubtask(e.target.value)}
+                placeholder="Add a subtask..."
+                className="bg-input border-border font-body"
+                onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addSubtask())}
+                data-testid="subtask-input"
+              />
+              <Button type="button" onClick={addSubtask} variant="outline" size="sm">
+                ADD
+              </Button>
+            </div>
+            {formData.subtasks.length > 0 && (
+              <div className="space-y-1 mt-2 max-h-32 overflow-y-auto">
+                {formData.subtasks.map((st, idx) => (
+                  <div key={idx} className="flex items-center justify-between bg-muted/30 px-3 py-2">
+                    <span className="font-mono text-sm truncate">{st.title}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeSubtask(idx)}
+                      className="text-destructive hover:bg-destructive/10 h-6 w-6 p-0 flex-shrink-0"
+                    >
+                      <X className="w-3 h-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Actions */}
           <div className="flex flex-col sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t border-border">
             <Button
