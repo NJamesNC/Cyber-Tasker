@@ -82,6 +82,10 @@ const Dashboard = () => {
   const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [shareTaskModalOpen, setShareTaskModalOpen] = useState(false);
+  const [taskToShare, setTaskToShare] = useState(null);
+  const [sharedTasks, setSharedTasks] = useState([]);
 
   // DnD sensors
   const sensors = useSensors(
