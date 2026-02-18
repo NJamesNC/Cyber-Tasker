@@ -1,15 +1,16 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import httpx
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,63 +20,11 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
-
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
-app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Configure logging
 logging.basicConfig(
@@ -83,6 +32,607 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# ============== MODELS ==============
+
+# User Models
+class User(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    xp: int = 0
+    level: int = 1
+    streak_days: int = 0
+    last_task_date: Optional[str] = None
+    tasks_completed: int = 0
+    badges: List[str] = []
+    created_at: str
+
+class UserResponse(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    xp: int = 0
+    level: int = 1
+    streak_days: int = 0
+    tasks_completed: int = 0
+    badges: List[str] = []
+
+# Task Models
+class TaskCreate(BaseModel):
+    title: str
+    description: Optional[str] = ""
+    category_id: Optional[str] = None
+    priority: str = "medium"  # low, medium, high, urgent
+    due_date: Optional[str] = None
+    alarm_time: Optional[str] = None
+    alarm_enabled: bool = False
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    category_id: Optional[str] = None
+    priority: Optional[str] = None
+    due_date: Optional[str] = None
+    alarm_time: Optional[str] = None
+    alarm_enabled: Optional[bool] = None
+    status: Optional[str] = None
+
+class Task(BaseModel):
+    task_id: str
+    user_id: str
+    title: str
+    description: str = ""
+    category_id: Optional[str] = None
+    priority: str = "medium"
+    status: str = "pending"  # pending, in_progress, completed
+    due_date: Optional[str] = None
+    alarm_time: Optional[str] = None
+    alarm_enabled: bool = False
+    created_at: str
+    updated_at: str
+    completed_at: Optional[str] = None
+
+# Category Models
+class CategoryCreate(BaseModel):
+    name: str
+    color: str = "#ff00ff"
+    icon: str = "folder"
+
+class Category(BaseModel):
+    category_id: str
+    user_id: Optional[str] = None  # None for preset categories
+    name: str
+    color: str
+    icon: str
+    is_preset: bool = False
+
+# Achievement Models
+class Achievement(BaseModel):
+    achievement_id: str
+    name: str
+    description: str
+    icon: str
+    xp_reward: int
+    requirement_type: str  # tasks_completed, streak_days, level_reached
+    requirement_value: int
+
+# ============== HELPER FUNCTIONS ==============
+
+async def get_current_user(request: Request) -> dict:
+    """Extract and validate user from session token"""
+    session_token = request.cookies.get("session_token")
+    
+    if not session_token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            session_token = auth_header.split(" ")[1]
+    
+    if not session_token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    session = await db.user_sessions.find_one(
+        {"session_token": session_token},
+        {"_id": 0}
+    )
+    
+    if not session:
+        raise HTTPException(status_code=401, detail="Invalid session")
+    
+    expires_at = session.get("expires_at")
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="Session expired")
+    
+    user = await db.users.find_one(
+        {"user_id": session["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    
+    return user
+
+def calculate_level(xp: int) -> int:
+    """Calculate level based on XP (100 XP per level)"""
+    return (xp // 100) + 1
+
+def calculate_xp_for_task(priority: str) -> int:
+    """XP rewards based on task priority"""
+    xp_map = {"low": 10, "medium": 20, "high": 30, "urgent": 50}
+    return xp_map.get(priority, 10)
+
+# ============== AUTH ENDPOINTS ==============
+
+@api_router.post("/auth/session")
+async def create_session(request: Request, response: Response):
+    """Exchange session_id for session_token"""
+    try:
+        data = await request.json()
+        session_id = data.get("session_id")
+        
+        if not session_id:
+            raise HTTPException(status_code=400, detail="session_id required")
+        
+        # Call Emergent Auth to get user data
+        async with httpx.AsyncClient() as client_http:
+            auth_response = await client_http.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": session_id}
+            )
+            
+            if auth_response.status_code != 200:
+                raise HTTPException(status_code=401, detail="Invalid session_id")
+            
+            user_data = auth_response.json()
+        
+        # Check if user exists
+        existing_user = await db.users.find_one(
+            {"email": user_data["email"]},
+            {"_id": 0}
+        )
+        
+        if existing_user:
+            user_id = existing_user["user_id"]
+            # Update user info if changed
+            await db.users.update_one(
+                {"user_id": user_id},
+                {"$set": {
+                    "name": user_data["name"],
+                    "picture": user_data.get("picture")
+                }}
+            )
+        else:
+            # Create new user
+            user_id = f"user_{uuid.uuid4().hex[:12]}"
+            new_user = {
+                "user_id": user_id,
+                "email": user_data["email"],
+                "name": user_data["name"],
+                "picture": user_data.get("picture"),
+                "xp": 0,
+                "level": 1,
+                "streak_days": 0,
+                "last_task_date": None,
+                "tasks_completed": 0,
+                "badges": [],
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.users.insert_one(new_user)
+            
+            # Create default categories for new user
+            preset_categories = [
+                {"name": "Work", "color": "#00ffff", "icon": "briefcase"},
+                {"name": "Personal", "color": "#ff00ff", "icon": "user"},
+                {"name": "Health", "color": "#00ff00", "icon": "heart"},
+                {"name": "Learning", "color": "#fcee0a", "icon": "book"},
+                {"name": "Shopping", "color": "#ff6600", "icon": "shopping-cart"},
+            ]
+            for cat in preset_categories:
+                await db.categories.insert_one({
+                    "category_id": f"cat_{uuid.uuid4().hex[:12]}",
+                    "user_id": user_id,
+                    "name": cat["name"],
+                    "color": cat["color"],
+                    "icon": cat["icon"],
+                    "is_preset": True
+                })
+        
+        # Create session
+        session_token = user_data.get("session_token", f"session_{uuid.uuid4().hex}")
+        expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+        
+        await db.user_sessions.insert_one({
+            "user_id": user_id,
+            "session_token": session_token,
+            "expires_at": expires_at.isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        
+        # Get user data
+        user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+        
+        # Set cookie
+        response.set_cookie(
+            key="session_token",
+            value=session_token,
+            httponly=True,
+            secure=True,
+            samesite="none",
+            path="/",
+            max_age=7 * 24 * 60 * 60
+        )
+        
+        return {
+            "user_id": user["user_id"],
+            "email": user["email"],
+            "name": user["name"],
+            "picture": user.get("picture"),
+            "xp": user.get("xp", 0),
+            "level": user.get("level", 1),
+            "streak_days": user.get("streak_days", 0),
+            "tasks_completed": user.get("tasks_completed", 0),
+            "badges": user.get("badges", [])
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Session creation error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/auth/me")
+async def get_me(request: Request):
+    """Get current user info"""
+    user = await get_current_user(request)
+    return {
+        "user_id": user["user_id"],
+        "email": user["email"],
+        "name": user["name"],
+        "picture": user.get("picture"),
+        "xp": user.get("xp", 0),
+        "level": user.get("level", 1),
+        "streak_days": user.get("streak_days", 0),
+        "tasks_completed": user.get("tasks_completed", 0),
+        "badges": user.get("badges", [])
+    }
+
+@api_router.post("/auth/logout")
+async def logout(request: Request, response: Response):
+    """Logout user"""
+    session_token = request.cookies.get("session_token")
+    if session_token:
+        await db.user_sessions.delete_one({"session_token": session_token})
+    
+    response.delete_cookie(key="session_token", path="/")
+    return {"message": "Logged out successfully"}
+
+# ============== TASK ENDPOINTS ==============
+
+@api_router.get("/tasks")
+async def get_tasks(request: Request, status: Optional[str] = None):
+    """Get all tasks for current user"""
+    user = await get_current_user(request)
+    
+    query = {"user_id": user["user_id"]}
+    if status:
+        query["status"] = status
+    
+    tasks = await db.tasks.find(query, {"_id": 0}).to_list(1000)
+    return tasks
+
+@api_router.post("/tasks")
+async def create_task(task: TaskCreate, request: Request):
+    """Create a new task"""
+    user = await get_current_user(request)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    new_task = {
+        "task_id": f"task_{uuid.uuid4().hex[:12]}",
+        "user_id": user["user_id"],
+        "title": task.title,
+        "description": task.description or "",
+        "category_id": task.category_id,
+        "priority": task.priority,
+        "status": "pending",
+        "due_date": task.due_date,
+        "alarm_time": task.alarm_time,
+        "alarm_enabled": task.alarm_enabled,
+        "created_at": now,
+        "updated_at": now,
+        "completed_at": None
+    }
+    
+    await db.tasks.insert_one(new_task)
+    del new_task["_id"] if "_id" in new_task else None
+    
+    return new_task
+
+@api_router.put("/tasks/{task_id}")
+async def update_task(task_id: str, task_update: TaskUpdate, request: Request):
+    """Update a task"""
+    user = await get_current_user(request)
+    
+    existing_task = await db.tasks.find_one(
+        {"task_id": task_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not existing_task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    update_data = {k: v for k, v in task_update.model_dump().items() if v is not None}
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    # Check if task is being completed
+    xp_earned = 0
+    level_up = False
+    new_badges = []
+    
+    if task_update.status == "completed" and existing_task["status"] != "completed":
+        update_data["completed_at"] = datetime.now(timezone.utc).isoformat()
+        
+        # Award XP
+        xp_earned = calculate_xp_for_task(existing_task["priority"])
+        new_xp = user.get("xp", 0) + xp_earned
+        new_level = calculate_level(new_xp)
+        old_level = user.get("level", 1)
+        level_up = new_level > old_level
+        
+        # Update streak
+        today = datetime.now(timezone.utc).date().isoformat()
+        last_task_date = user.get("last_task_date")
+        streak_days = user.get("streak_days", 0)
+        
+        if last_task_date:
+            last_date = datetime.fromisoformat(last_task_date).date()
+            today_date = datetime.now(timezone.utc).date()
+            diff = (today_date - last_date).days
+            
+            if diff == 1:
+                streak_days += 1
+            elif diff > 1:
+                streak_days = 1
+        else:
+            streak_days = 1
+        
+        tasks_completed = user.get("tasks_completed", 0) + 1
+        badges = user.get("badges", [])
+        
+        # Check for new badges
+        badge_checks = [
+            ("first_task", "First Task", tasks_completed >= 1),
+            ("task_master_10", "Task Master (10)", tasks_completed >= 10),
+            ("task_master_50", "Task Master (50)", tasks_completed >= 50),
+            ("task_master_100", "Task Master (100)", tasks_completed >= 100),
+            ("streak_3", "3 Day Streak", streak_days >= 3),
+            ("streak_7", "Week Warrior", streak_days >= 7),
+            ("streak_30", "Month Master", streak_days >= 30),
+            ("level_5", "Level 5", new_level >= 5),
+            ("level_10", "Level 10", new_level >= 10),
+        ]
+        
+        for badge_id, badge_name, condition in badge_checks:
+            if condition and badge_id not in badges:
+                badges.append(badge_id)
+                new_badges.append({"id": badge_id, "name": badge_name})
+        
+        # Update user stats
+        await db.users.update_one(
+            {"user_id": user["user_id"]},
+            {"$set": {
+                "xp": new_xp,
+                "level": new_level,
+                "streak_days": streak_days,
+                "last_task_date": today,
+                "tasks_completed": tasks_completed,
+                "badges": badges
+            }}
+        )
+    
+    await db.tasks.update_one(
+        {"task_id": task_id},
+        {"$set": update_data}
+    )
+    
+    updated_task = await db.tasks.find_one({"task_id": task_id}, {"_id": 0})
+    
+    return {
+        "task": updated_task,
+        "xp_earned": xp_earned,
+        "level_up": level_up,
+        "new_badges": new_badges
+    }
+
+@api_router.delete("/tasks/{task_id}")
+async def delete_task(task_id: str, request: Request):
+    """Delete a task"""
+    user = await get_current_user(request)
+    
+    result = await db.tasks.delete_one({
+        "task_id": task_id,
+        "user_id": user["user_id"]
+    })
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    return {"message": "Task deleted successfully"}
+
+# ============== CATEGORY ENDPOINTS ==============
+
+@api_router.get("/categories")
+async def get_categories(request: Request):
+    """Get all categories for current user"""
+    user = await get_current_user(request)
+    
+    categories = await db.categories.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(100)
+    
+    return categories
+
+@api_router.post("/categories")
+async def create_category(category: CategoryCreate, request: Request):
+    """Create a new category"""
+    user = await get_current_user(request)
+    
+    new_category = {
+        "category_id": f"cat_{uuid.uuid4().hex[:12]}",
+        "user_id": user["user_id"],
+        "name": category.name,
+        "color": category.color,
+        "icon": category.icon,
+        "is_preset": False
+    }
+    
+    await db.categories.insert_one(new_category)
+    del new_category["_id"] if "_id" in new_category else None
+    
+    return new_category
+
+@api_router.delete("/categories/{category_id}")
+async def delete_category(category_id: str, request: Request):
+    """Delete a category"""
+    user = await get_current_user(request)
+    
+    # Check if it's a preset category
+    category = await db.categories.find_one(
+        {"category_id": category_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found")
+    
+    if category.get("is_preset"):
+        raise HTTPException(status_code=400, detail="Cannot delete preset categories")
+    
+    await db.categories.delete_one({"category_id": category_id})
+    
+    # Remove category from tasks
+    await db.tasks.update_many(
+        {"category_id": category_id},
+        {"$set": {"category_id": None}}
+    )
+    
+    return {"message": "Category deleted successfully"}
+
+# ============== STATS ENDPOINTS ==============
+
+@api_router.get("/stats")
+async def get_stats(request: Request):
+    """Get user stats and task summary"""
+    user = await get_current_user(request)
+    
+    # Get task counts by status
+    pipeline = [
+        {"$match": {"user_id": user["user_id"]}},
+        {"$group": {"_id": "$status", "count": {"$sum": 1}}}
+    ]
+    
+    status_counts = await db.tasks.aggregate(pipeline).to_list(10)
+    status_map = {item["_id"]: item["count"] for item in status_counts}
+    
+    # Get tasks due today
+    today = datetime.now(timezone.utc).date().isoformat()
+    due_today = await db.tasks.count_documents({
+        "user_id": user["user_id"],
+        "due_date": {"$regex": f"^{today}"},
+        "status": {"$ne": "completed"}
+    })
+    
+    # Get overdue tasks
+    overdue = await db.tasks.count_documents({
+        "user_id": user["user_id"],
+        "due_date": {"$lt": today},
+        "status": {"$ne": "completed"}
+    })
+    
+    return {
+        "total_tasks": sum(status_map.values()),
+        "pending": status_map.get("pending", 0),
+        "in_progress": status_map.get("in_progress", 0),
+        "completed": status_map.get("completed", 0),
+        "due_today": due_today,
+        "overdue": overdue,
+        "xp": user.get("xp", 0),
+        "level": user.get("level", 1),
+        "streak_days": user.get("streak_days", 0),
+        "tasks_completed": user.get("tasks_completed", 0),
+        "badges": user.get("badges", []),
+        "xp_to_next_level": 100 - (user.get("xp", 0) % 100)
+    }
+
+# ============== ACHIEVEMENTS ENDPOINT ==============
+
+@api_router.get("/achievements")
+async def get_achievements(request: Request):
+    """Get all achievements and user progress"""
+    user = await get_current_user(request)
+    user_badges = user.get("badges", [])
+    
+    all_achievements = [
+        {"id": "first_task", "name": "First Task", "description": "Complete your first task", "icon": "star", "xp": 50},
+        {"id": "task_master_10", "name": "Task Master (10)", "description": "Complete 10 tasks", "icon": "trophy", "xp": 100},
+        {"id": "task_master_50", "name": "Task Master (50)", "description": "Complete 50 tasks", "icon": "trophy", "xp": 250},
+        {"id": "task_master_100", "name": "Task Master (100)", "description": "Complete 100 tasks", "icon": "trophy", "xp": 500},
+        {"id": "streak_3", "name": "3 Day Streak", "description": "Complete tasks 3 days in a row", "icon": "flame", "xp": 75},
+        {"id": "streak_7", "name": "Week Warrior", "description": "Complete tasks 7 days in a row", "icon": "flame", "xp": 150},
+        {"id": "streak_30", "name": "Month Master", "description": "Complete tasks 30 days in a row", "icon": "flame", "xp": 500},
+        {"id": "level_5", "name": "Level 5", "description": "Reach level 5", "icon": "zap", "xp": 100},
+        {"id": "level_10", "name": "Level 10", "description": "Reach level 10", "icon": "zap", "xp": 200},
+    ]
+    
+    for achievement in all_achievements:
+        achievement["unlocked"] = achievement["id"] in user_badges
+    
+    return {
+        "achievements": all_achievements,
+        "unlocked_count": len(user_badges),
+        "total_count": len(all_achievements)
+    }
+
+# ============== ALARMS ENDPOINT ==============
+
+@api_router.get("/alarms")
+async def get_alarms(request: Request):
+    """Get tasks with active alarms"""
+    user = await get_current_user(request)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    tasks_with_alarms = await db.tasks.find({
+        "user_id": user["user_id"],
+        "alarm_enabled": True,
+        "status": {"$ne": "completed"},
+        "alarm_time": {"$ne": None}
+    }, {"_id": 0}).to_list(100)
+    
+    return tasks_with_alarms
+
+# Root endpoint
+@api_router.get("/")
+async def root():
+    return {"message": "NeonNexus Task Manager API"}
+
+# Include the router in the main app
+app.include_router(api_router)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
