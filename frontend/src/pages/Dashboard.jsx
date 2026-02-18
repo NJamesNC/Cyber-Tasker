@@ -955,6 +955,32 @@ const Dashboard = () => {
         open={weeklyReviewOpen}
         onClose={() => setWeeklyReviewOpen(false)}
       />
+
+      {/* Settings Modal */}
+      <SettingsModal
+        open={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
+      />
+
+      {/* Share Task Modal */}
+      <ShareTaskModal
+        open={shareTaskModalOpen}
+        onClose={() => {
+          setShareTaskModalOpen(false);
+          setTaskToShare(null);
+        }}
+        task={taskToShare}
+        onShare={(newSharedWith) => {
+          if (taskToShare) {
+            setTasks(prev => prev.map(t => 
+              t.task_id === taskToShare.task_id 
+                ? { ...t, shared_with: newSharedWith }
+                : t
+            ));
+            setTaskToShare(prev => prev ? { ...prev, shared_with: newSharedWith } : null);
+          }
+        }}
+      />
     </div>
   );
 };
