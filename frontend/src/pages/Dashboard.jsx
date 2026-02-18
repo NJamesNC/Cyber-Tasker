@@ -440,6 +440,39 @@ const Dashboard = () => {
           </div>
 
           <div className="flex items-center gap-2 md:gap-4">
+            {/* Analytics Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setAnalyticsModalOpen(true)}
+              className="hidden sm:flex text-muted-foreground hover:text-neon-yellow"
+              data-testid="analytics-btn"
+            >
+              <BarChart3 className="w-5 h-5" />
+            </Button>
+            
+            {/* Calendar Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setCalendarModalOpen(true)}
+              className="hidden sm:flex text-muted-foreground hover:text-neon-cyan"
+              data-testid="calendar-btn"
+            >
+              <CalendarDays className="w-5 h-5" />
+            </Button>
+            
+            {/* Weekly Review Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setWeeklyReviewOpen(true)}
+              className="hidden sm:flex text-muted-foreground hover:text-neon-green"
+              data-testid="weekly-review-btn"
+            >
+              <Award className="w-5 h-5" />
+            </Button>
+            
             {/* Focus Mode Button */}
             <Button
               variant="outline"
