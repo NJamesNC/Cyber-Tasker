@@ -69,6 +69,9 @@ const Dashboard = () => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [focusModeOpen, setFocusModeOpen] = useState(false);
   const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
+  const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
+  const [calendarModalOpen, setCalendarModalOpen] = useState(false);
+  const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false);
 
   // DnD sensors
   const sensors = useSensors(
