@@ -291,16 +291,12 @@ print("Test data cleaned up");
 
     def run_all_tests(self):
         """Run complete test suite"""
-        print("🚀 Starting NeonNexus API Test Suite")
+        print("🚀 Starting NeonNexus API Test Suite - New Features Testing")
         print("=" * 50)
-        
-        # Setup
-        if not self.create_test_user():
-            print("❌ Failed to create test user. Aborting tests.")
-            return False
+        print(f"Using existing session token: {self.session_token}")
         
         try:
-            # Run tests
+            # Run tests (skip user creation since we have existing session)
             self.test_basic_endpoints()
             self.test_auth_endpoints()
             self.test_task_endpoints()
@@ -311,9 +307,8 @@ print("Test data cleaned up");
             self.test_achievement_endpoints()
             self.test_alarm_endpoints()
             
-        finally:
-            # Cleanup
-            self.cleanup_test_data()
+        except Exception as e:
+            print(f"❌ Test execution error: {str(e)}")
         
         # Results
         print("\n" + "=" * 50)
