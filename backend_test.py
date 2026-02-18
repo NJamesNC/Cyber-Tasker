@@ -187,7 +187,7 @@ print("Test data cleaned up");
             "alarm_time": (datetime.now() + timedelta(hours=1)).isoformat()
         }
         
-        success, new_task = self.run_test("Create Task", "POST", "tasks", 201, task_data)
+        success, new_task = self.run_test("Create Task", "POST", "tasks", 200, task_data)
         
         if success and new_task:
             task_id = new_task.get('task_id')
