@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""
+NeonNexus Task Manager API Testing Suite
+Tests all backend endpoints with authentication
+"""
+
+import requests
+import sys
+import json
+from datetime import datetime, timezone, timedelta
+import subprocess
+import time
+
+class NeonNexusAPITester:
+    def __init__(self, base_url="https://neon-taskforce.preview.emergentagent.com"):
+        self.base_url = base_url
+        self.session_token = None
+        self.user_id = None
+        self.tests_run = 0
+        self.tests_passed = 0
+        self.test_results = []
+
+    def log_result(self, test_name, success, details=""):
+        """Log test result"""
+        self.tests_run += 1
+        if success:
+            self.tests_passed += 1
+            print(f"✅ {test_name}")
+        else:
+            print(f"❌ {test_name} - {details}")
+        
+        self.test_results.append({
+            "test": test_name,
+            "success": success,
+            "details": details
+        })
+
+    def run_test(self, name, method, endpoint, expected_status, data=None, headers=None):
+        """Run a single API test"""
+        url = f"{self.base_url}/api/{endpoint}"
+        test_headers = {'Content-Type': 'application/json'}
+        
+        if self.session_token:
+            test_headers['Authorization'] = f'Bearer {self.session_token}'
+        
+        if headers:
+            test_headers.update(headers)
+
+        try:
+            if method == 'GET':
+                response = requests.get(url, headers=test_headers, timeout=10)
+            elif method == 'POST':
+                response = requests.post(url, json=data, headers=test_headers, timeout=10)
+            elif method == 'PUT':
+                response = requests.put(url, json=data, headers=test_headers, timeout=10)
+            elif method == 'DELETE':
+                response = requests.delete(url, headers=test_headers, timeout=10)
+
+            success = response.status_code == expected_status
+            details = f"Status: {response.status_code}"
+            
+            if not success:
+                details += f" (Expected {expected_status})"
+                try:
+                    error_data = response.json()
+                    details += f" - {error_data.get('detail', 'Unknown error')}"
+                except:
+                    details += f" - {response.text[:100]}"
+
+            self.log_result(name, success, details)
+            
+            if success:
+                try:
+                    return True, response.json()
+                except:
+                    return True, {}
+            else:
+                return False, {}
+
+        except Exception as e:
+            self.log_result(name, False, f"Error: {str(e)}")
+            return False, {}
+
+    def create_test_user(self):
+        """Create test user and session using MongoDB"""
+        print("\n🔧 Creating test user and session...")
+        
+        timestamp = int(time.time())
+        self.user_id = f"test-user-{timestamp}"
+        self.session_token = f"test_session_{timestamp}"
+        
+        # MongoDB commands to create test user and session
+        mongo_commands = f'''
+use('test_database');
+db.users.insertOne({{
+  user_id: "{self.user_id}",
+  email: "test.user.{timestamp}@example.com",
+  name: "Test User {timestamp}",
+  picture: "https://via.placeholder.com/150",
+  xp: 0,
+  level: 1,
+  streak_days: 0,
+  last_task_date: null,
+  tasks_completed: 0,
+  badges: [],
+  created_at: "{datetime.now(timezone.utc).isoformat()}"
+}});
+db.user_sessions.insertOne({{
+  user_id: "{self.user_id}",
+  session_token: "{self.session_token}",
+  expires_at: "{(datetime.now(timezone.utc) + timedelta(days=7)).isoformat()}",
+  created_at: "{datetime.now(timezone.utc).isoformat()}"
+}});
+print("Test user created successfully");
+'''
+        
+        try:
+            result = subprocess.run(
+                ['mongosh', '--eval', mongo_commands],
+                capture_output=True,
+                text=True,
+                timeout=30
+            )
+            
+            if result.returncode == 0:
+                print(f"✅ Test user created: {self.user_id}")
+                print(f"✅ Session token: {self.session_token}")
+                return True
+            else:
+                print(f"❌ Failed to create test user: {result.stderr}")
+                return False
+                
+        except Exception as e:
+            print(f"❌ Error creating test user: {str(e)}")
+            return False
+
+    def cleanup_test_data(self):
+        """Clean up test data"""
+        print("\n🧹 Cleaning up test data...")
+        
+        cleanup_commands = '''
+use('test_database');
+db.users.deleteMany({email: /test\\.user\\./});
+db.user_sessions.deleteMany({session_token: /test_session/});
+db.tasks.deleteMany({user_id: /test-user-/});
+db.categories.deleteMany({user_id: /test-user-/});
+print("Test data cleaned up");
+'''
+        
+        try:
+            subprocess.run(['mongosh', '--eval', cleanup_commands], timeout=30)
+            print("✅ Test data cleaned up")
+        except Exception as e:
+            print(f"⚠️ Cleanup warning: {str(e)}")
+
+    def test_basic_endpoints(self):
+        """Test basic API endpoints"""
+        print("\n📡 Testing Basic Endpoints...")
+        
+        # Test root endpoint
+        self.run_test("API Root", "GET", "", 200)
+
+    def test_auth_endpoints(self):
+        """Test authentication endpoints"""
+        print("\n🔐 Testing Authentication...")
+        
+        # Test /auth/me with valid session
+        self.run_test("Get Current User", "GET", "auth/me", 200)
+        
+        # Test logout
+        self.run_test("Logout", "POST", "auth/logout", 200)
+
+    def test_task_endpoints(self):
+        """Test task management endpoints"""
+        print("\n📋 Testing Task Management...")
+        
+        # Get tasks (should be empty initially)
+        success, tasks = self.run_test("Get Tasks", "GET", "tasks", 200)
+        
+        # Create a task
+        task_data = {
+            "title": "Test Task",
+            "description": "This is a test task",
+            "priority": "high",
+            "due_date": (datetime.now() + timedelta(days=1)).isoformat(),
+            "alarm_enabled": True,
+            "alarm_time": (datetime.now() + timedelta(hours=1)).isoformat()
+        }
+        
+        success, new_task = self.run_test("Create Task", "POST", "tasks", 201, task_data)
+        
+        if success and new_task:
+            task_id = new_task.get('task_id')
+            
+            # Update task
+            update_data = {"status": "in_progress"}
+            self.run_test("Update Task", "PUT", f"tasks/{task_id}", 200, update_data)
+            
+            # Complete task (should earn XP)
+            complete_data = {"status": "completed"}
+            self.run_test("Complete Task", "PUT", f"tasks/{task_id}", 200, complete_data)
+            
+            # Delete task
+            self.run_test("Delete Task", "DELETE", f"tasks/{task_id}", 200)
+
+    def test_category_endpoints(self):
+        """Test category management endpoints"""
+        print("\n📁 Testing Category Management...")
+        
+        # Get categories (should have preset categories)
+        success, categories = self.run_test("Get Categories", "GET", "categories", 200)
+        
+        # Create custom category
+        category_data = {
+            "name": "Test Category",
+            "color": "#ff0000",
+            "icon": "test"
+        }
+        
+        success, new_category = self.run_test("Create Category", "POST", "categories", 201, category_data)
+        
+        if success and new_category:
+            category_id = new_category.get('category_id')
+            
+            # Delete custom category (preset categories should not be deletable)
+            self.run_test("Delete Category", "DELETE", f"categories/{category_id}", 200)
+
+    def test_stats_endpoints(self):
+        """Test statistics endpoints"""
+        print("\n📊 Testing Statistics...")
+        
+        # Get user stats
+        self.run_test("Get Stats", "GET", "stats", 200)
+
+    def test_achievement_endpoints(self):
+        """Test achievement endpoints"""
+        print("\n🏆 Testing Achievements...")
+        
+        # Get achievements
+        self.run_test("Get Achievements", "GET", "achievements", 200)
+
+    def test_alarm_endpoints(self):
+        """Test alarm endpoints"""
+        print("\n⏰ Testing Alarms...")
+        
+        # Get alarms
+        self.run_test("Get Alarms", "GET", "alarms", 200)
+
+    def run_all_tests(self):
+        """Run complete test suite"""
+        print("🚀 Starting NeonNexus API Test Suite")
+        print("=" * 50)
+        
+        # Setup
+        if not self.create_test_user():
+            print("❌ Failed to create test user. Aborting tests.")
+            return False
+        
+        try:
+            # Run tests
+            self.test_basic_endpoints()
+            self.test_auth_endpoints()
+            self.test_task_endpoints()
+            self.test_category_endpoints()
+            self.test_stats_endpoints()
+            self.test_achievement_endpoints()
+            self.test_alarm_endpoints()
+            
+        finally:
+            # Cleanup
+            self.cleanup_test_data()
+        
+        # Results
+        print("\n" + "=" * 50)
+        print(f"📊 Test Results: {self.tests_passed}/{self.tests_run} passed")
+        
+        if self.tests_passed == self.tests_run:
+            print("🎉 All tests passed!")
+            return True
+        else:
+            print("⚠️ Some tests failed. Check details above.")
+            return False
+
+def main():
+    """Main test runner"""
+    tester = NeonNexusAPITester()
+    success = tester.run_all_tests()
+    
+    # Save detailed results
+    results = {
+        "timestamp": datetime.now().isoformat(),
+        "total_tests": tester.tests_run,
+        "passed_tests": tester.tests_passed,
+        "success_rate": (tester.tests_passed / tester.tests_run * 100) if tester.tests_run > 0 else 0,
+        "test_details": tester.test_results
+    }
+    
+    with open('/app/backend_test_results.json', 'w') as f:
+        json.dump(results, f, indent=2)
+    
+    return 0 if success else 1
+
+if __name__ == "__main__":
+    sys.exit(main())
