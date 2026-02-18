@@ -281,6 +281,84 @@ print("Test data cleaned up");
             if 'daily_bonus_claimed' in stats:
                 print("✅ Daily bonus claimed field present in stats")
 
+    def test_template_endpoints(self):
+        """Test template management endpoints (PHASE 3 FEATURE)"""
+        print("\n📄 Testing Template Management...")
+        
+        # Get templates (should be empty initially)
+        success, templates = self.run_test("Get Templates", "GET", "templates", 200)
+        
+        # Create a template with subtasks (PHASE 3 FEATURE)
+        template_data = {
+            "name": "Weekly Review Template",
+            "title": "Weekly Team Review",
+            "description": "Conduct weekly team review meeting",
+            "priority": "medium",
+            "subtasks": [
+                {"title": "Prepare agenda", "completed": False},
+                {"title": "Review last week's goals", "completed": False},
+                {"title": "Set next week's priorities", "completed": False}
+            ]
+        }
+        
+        success, new_template = self.run_test("Create Template", "POST", "templates", 200, template_data)
+        
+        if success and new_template:
+            template_id = new_template.get('template_id')
+            
+            # Verify template was created with subtasks
+            if new_template.get('subtasks') and len(new_template['subtasks']) == 3:
+                print("✅ Template created with subtasks successfully")
+            
+            # Test apply template (PHASE 3 FEATURE)
+            apply_data = {
+                "due_date": (datetime.now() + timedelta(days=2)).isoformat(),
+                "alarm_enabled": False
+            }
+            success, applied_task = self.run_test("Apply Template", "POST", f"templates/{template_id}/apply", 200, apply_data)
+            
+            if success and applied_task:
+                print("✅ Template applied successfully - task created")
+                # Store applied task for cleanup
+                self.applied_task_id = applied_task.get('task_id')
+            
+            # Delete template
+            self.run_test("Delete Template", "DELETE", f"templates/{template_id}", 200)
+
+    def test_task_reordering(self):
+        """Test task reordering endpoint (PHASE 3 FEATURE)"""
+        print("\n🔄 Testing Task Reordering...")
+        
+        # Create a second task for reordering
+        task_data = {
+            "title": "Second Task for Reordering",
+            "description": "This task will be reordered",
+            "priority": "low"
+        }
+        
+        success, second_task = self.run_test("Create Second Task", "POST", "tasks", 200, task_data)
+        
+        if success and second_task and hasattr(self, 'created_task_id'):
+            second_task_id = second_task.get('task_id')
+            
+            # Test task reordering (PHASE 3 FEATURE)
+            reorder_data = {
+                "task_orders": [
+                    {"task_id": second_task_id, "order": 1},
+                    {"task_id": self.created_task_id, "order": 2}
+                ]
+            }
+            
+            self.run_test("Reorder Tasks", "POST", "tasks/reorder", 200, reorder_data)
+            
+            # Clean up tasks
+            self.run_test("Delete First Task", "DELETE", f"tasks/{self.created_task_id}", 200)
+            self.run_test("Delete Second Task", "DELETE", f"tasks/{second_task_id}", 200)
+            
+            # Clean up applied task if exists
+            if hasattr(self, 'applied_task_id'):
+                self.run_test("Delete Applied Task", "DELETE", f"tasks/{self.applied_task_id}", 200)
+
     def test_daily_bonus_endpoint(self):
         """Test daily bonus endpoint (NEW FEATURE)"""
         print("\n🎁 Testing Daily Bonus...")
