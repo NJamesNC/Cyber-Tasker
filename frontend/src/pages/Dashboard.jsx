@@ -2,20 +2,27 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
-import { Progress } from '../components/ui/progress';
-import { Badge } from '../components/ui/badge';
+import { Input } from '../components/ui/input';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
 import { TaskCard } from '../components/TaskCard';
 import { TaskModal } from '../components/TaskModal';
 import { AchievementModal } from '../components/AchievementModal';
 import { AlarmNotification } from '../components/AlarmNotification';
+import { DailyBonusCard } from '../components/DailyBonusCard';
 import { Toaster } from '../components/ui/sonner';
 import { toast } from 'sonner';
 import { 
-  Plus, LogOut, Zap, Target, Trophy, Flame, Clock, 
+  Plus, LogOut, Zap, Target, Flame, Clock, 
   CheckCircle, Circle, PlayCircle, AlertTriangle,
-  User, Settings, ChevronRight
+  User, Search, Filter, Bell, X, Menu
 } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
@@ -33,6 +40,12 @@ const Dashboard = () => {
   const [achievementModalOpen, setAchievementModalOpen] = useState(false);
   const [activeAlarms, setActiveAlarms] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterCategory, setFilterCategory] = useState('all');
+  const [filterPriority, setFilterPriority] = useState('all');
+  const [showFilters, setShowFilters] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Check authentication
   useEffect(() => {
@@ -41,13 +54,52 @@ const Dashboard = () => {
     }
   }, [authLoading, isAuthenticated, navigate]);
 
-  // Fetch data
+  // Request notification permission
+  useEffect(() => {
+    if ('Notification' in window) {
+      if (Notification.permission === 'granted') {
+        setNotificationsEnabled(true);
+      }
+    }
+  }, []);
+
+  const requestNotificationPermission = async () => {
+    if ('Notification' in window) {
+      const permission = await Notification.requestPermission();
+      if (permission === 'granted') {
+        setNotificationsEnabled(true);
+        toast.success('Notifications enabled!');
+        // Send a test notification
+        new Notification('NeonNexus', {
+          body: 'Push notifications are now active!',
+          icon: '/favicon.ico'
+        });
+      } else {
+        toast.error('Notification permission denied');
+      }
+    } else {
+      toast.error('Browser does not support notifications');
+    }
+  };
+
+  // Fetch data with filters
   const fetchData = useCallback(async () => {
     if (!isAuthenticated) return;
     
     try {
+      let tasksUrl = `${API_URL}/api/tasks`;
+      const params = new URLSearchParams();
+      
+      if (searchQuery) params.append('search', searchQuery);
+      if (filterCategory && filterCategory !== 'all') params.append('category_id', filterCategory);
+      if (filterPriority && filterPriority !== 'all') params.append('priority', filterPriority);
+      
+      if (params.toString()) {
+        tasksUrl += `?${params.toString()}`;
+      }
+
       const [tasksRes, categoriesRes, statsRes] = await Promise.all([
-        fetch(`${API_URL}/api/tasks`, { credentials: 'include' }),
+        fetch(tasksUrl, { credentials: 'include' }),
         fetch(`${API_URL}/api/categories`, { credentials: 'include' }),
         fetch(`${API_URL}/api/stats`, { credentials: 'include' }),
       ]);
@@ -61,13 +113,16 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, searchQuery, filterCategory, filterPriority]);
 
   useEffect(() => {
-    fetchData();
+    const debounce = setTimeout(() => {
+      fetchData();
+    }, 300);
+    return () => clearTimeout(debounce);
   }, [fetchData]);
 
-  // Check for alarms
+  // Check for alarms and send browser notifications
   useEffect(() => {
     const checkAlarms = () => {
       const now = new Date();
@@ -76,20 +131,31 @@ const Dashboard = () => {
           return false;
         }
         const alarmTime = new Date(task.alarm_time);
-        const diff = Math.abs(now - alarmTime) / 1000 / 60; // difference in minutes
-        return diff < 1; // within 1 minute
+        const diff = Math.abs(now - alarmTime) / 1000 / 60;
+        return diff < 1;
       });
       
       if (triggeredAlarms.length > 0) {
         setActiveAlarms(triggeredAlarms);
+        
+        // Send browser notification if enabled
+        if (notificationsEnabled && 'Notification' in window && Notification.permission === 'granted') {
+          triggeredAlarms.forEach(alarm => {
+            new Notification('Task Alarm', {
+              body: alarm.title,
+              icon: '/favicon.ico',
+              tag: alarm.task_id
+            });
+          });
+        }
       }
     };
 
-    const interval = setInterval(checkAlarms, 30000); // Check every 30 seconds
-    checkAlarms(); // Initial check
+    const interval = setInterval(checkAlarms, 30000);
+    checkAlarms();
     
     return () => clearInterval(interval);
-  }, [tasks]);
+  }, [tasks, notificationsEnabled]);
 
   // Task handlers
   const handleCreateTask = async (taskData) => {
@@ -125,10 +191,16 @@ const Dashboard = () => {
         const result = await response.json();
         setTasks(prev => prev.map(t => t.task_id === taskId ? result.task : t));
         
+        // Add next recurring task if created
+        if (result.next_recurring_task) {
+          setTasks(prev => [...prev, result.next_recurring_task]);
+          toast.info('Next recurring task created');
+        }
+        
         // Show XP notification
         if (result.xp_earned > 0) {
           toast.success(`+${result.xp_earned} XP earned!`, {
-            description: result.level_up ? '🎉 LEVEL UP!' : undefined,
+            description: result.level_up ? 'LEVEL UP!' : undefined,
           });
         }
         
@@ -141,7 +213,6 @@ const Dashboard = () => {
           });
         }
         
-        // Refresh user and stats
         await Promise.all([refreshUser(), fetchData()]);
         setEditingTask(null);
         setTaskModalOpen(false);
@@ -171,7 +242,35 @@ const Dashboard = () => {
     await handleUpdateTask(taskId, { status: 'completed' });
   };
 
-  // Filter tasks
+  const handleClaimDailyBonus = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/daily-bonus`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        toast.success(result.message, {
+          description: result.level_up ? 'LEVEL UP!' : undefined,
+        });
+        
+        if (result.new_badges?.length > 0) {
+          result.new_badges.forEach(badge => {
+            toast.success(`Badge Unlocked: ${badge.name}`, {
+              icon: '🏆',
+            });
+          });
+        }
+        
+        await Promise.all([refreshUser(), fetchData()]);
+      }
+    } catch (error) {
+      toast.error('Failed to claim bonus');
+    }
+  };
+
+  // Filter tasks by tab
   const filteredTasks = tasks.filter(task => {
     if (activeTab === 'all') return true;
     if (activeTab === 'pending') return task.status === 'pending';
@@ -189,6 +288,14 @@ const Dashboard = () => {
     const category = categories.find(c => c.category_id === categoryId);
     return category?.color || '#888888';
   };
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setFilterCategory('all');
+    setFilterPriority('all');
+  };
+
+  const hasActiveFilters = searchQuery || filterCategory !== 'all' || filterPriority !== 'all';
 
   if (authLoading || loading) {
     return (
@@ -220,13 +327,13 @@ const Dashboard = () => {
 
       {/* Header */}
       <header className="border-b border-border/50 bg-card/50 backdrop-blur-sm sticky top-0 z-40">
-        <div className="flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-4">
-            <div className="w-10 h-10 bg-primary clip-cyber flex items-center justify-center">
-              <Zap className="w-6 h-6 text-primary-foreground" />
+        <div className="flex items-center justify-between px-4 md:px-6 py-3 md:py-4">
+          <div className="flex items-center gap-3 md:gap-4">
+            <div className="w-8 h-8 md:w-10 md:h-10 bg-primary clip-cyber flex items-center justify-center">
+              <Zap className="w-4 h-4 md:w-6 md:h-6 text-primary-foreground" />
             </div>
-            <div>
-              <h1 className="font-heading text-xl font-bold tracking-wider text-glow-pink">
+            <div className="hidden sm:block">
+              <h1 className="font-heading text-lg md:text-xl font-bold tracking-wider text-glow-pink">
                 NEONNEXUS
               </h1>
               <p className="font-mono text-xs text-muted-foreground">
@@ -235,10 +342,10 @@ const Dashboard = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            {/* User Stats */}
+          <div className="flex items-center gap-2 md:gap-4">
+            {/* Desktop Stats */}
             <div 
-              className="hidden md:flex items-center gap-6 bg-card/50 border border-border/50 px-6 py-2 clip-cyber cursor-pointer hover:border-primary/50 transition-colors"
+              className="hidden lg:flex items-center gap-4 xl:gap-6 bg-card/50 border border-border/50 px-4 xl:px-6 py-2 clip-cyber cursor-pointer hover:border-primary/50 transition-colors"
               onClick={() => setAchievementModalOpen(true)}
               data-testid="user-stats-btn"
             >
@@ -252,21 +359,45 @@ const Dashboard = () => {
               </div>
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-neon-orange" />
-                <span className="font-mono text-sm text-neon-orange">{stats?.streak_days || 0} STREAK</span>
+                <span className="font-mono text-sm text-neon-orange">{stats?.streak_days || 0}</span>
               </div>
             </div>
 
+            {/* Mobile Stats Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              onClick={() => setAchievementModalOpen(true)}
+              data-testid="mobile-stats-btn"
+            >
+              <Target className="w-5 h-5 text-neon-cyan" />
+            </Button>
+
+            {/* Notification Permission */}
+            {!notificationsEnabled && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={requestNotificationPermission}
+                className="text-muted-foreground hover:text-primary"
+                data-testid="enable-notifications-btn"
+              >
+                <Bell className="w-5 h-5" />
+              </Button>
+            )}
+
             {/* User Avatar */}
-            <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-3">
               {user?.picture ? (
                 <img 
                   src={user.picture} 
                   alt={user.name}
-                  className="w-10 h-10 border-2 border-primary"
+                  className="w-8 h-8 md:w-10 md:h-10 border-2 border-primary"
                 />
               ) : (
-                <div className="w-10 h-10 bg-primary/20 border-2 border-primary flex items-center justify-center">
-                  <User className="w-5 h-5 text-primary" />
+                <div className="w-8 h-8 md:w-10 md:h-10 bg-primary/20 border-2 border-primary flex items-center justify-center">
+                  <User className="w-4 h-4 md:w-5 md:h-5 text-primary" />
                 </div>
               )}
             </div>
@@ -284,24 +415,33 @@ const Dashboard = () => {
         </div>
 
         {/* XP Progress Bar */}
-        <div className="px-6 pb-4">
-          <div className="flex items-center gap-4">
-            <span className="font-mono text-xs text-muted-foreground">XP TO NEXT LEVEL</span>
-            <div className="flex-1 h-2 bg-muted overflow-hidden">
+        <div className="px-4 md:px-6 pb-3 md:pb-4">
+          <div className="flex items-center gap-2 md:gap-4">
+            <span className="font-mono text-[10px] md:text-xs text-muted-foreground whitespace-nowrap">XP TO NEXT</span>
+            <div className="flex-1 h-1.5 md:h-2 bg-muted overflow-hidden">
               <div 
                 className="h-full bg-gradient-to-r from-primary to-secondary progress-glow transition-all duration-500"
                 style={{ width: `${xpProgress}%` }}
               />
             </div>
-            <span className="font-mono text-xs text-primary">{stats?.xp_to_next_level || 100}</span>
+            <span className="font-mono text-[10px] md:text-xs text-primary">{stats?.xp_to_next_level || 100}</span>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="p-6 md:p-8 lg:p-12">
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 mb-8">
+      <main className="p-4 md:p-6 lg:p-8 xl:p-12">
+        {/* Daily Bonus Card */}
+        {stats?.daily_bonus_available && (
+          <DailyBonusCard 
+            completedCount={stats.completed_today}
+            totalCount={stats.total_due_today}
+            onClaim={handleClaimDailyBonus}
+          />
+        )}
+
+        {/* Stats Cards - Responsive Grid */}
+        <div className="grid grid-cols-3 md:grid-cols-6 gap-2 md:gap-4 mb-6 md:mb-8">
           <StatCard 
             icon={Target} 
             label="TOTAL" 
@@ -316,19 +456,19 @@ const Dashboard = () => {
           />
           <StatCard 
             icon={PlayCircle} 
-            label="IN PROGRESS" 
+            label="ACTIVE" 
             value={stats?.in_progress || 0} 
             color="text-neon-cyan" 
           />
           <StatCard 
             icon={CheckCircle} 
-            label="COMPLETED" 
+            label="DONE" 
             value={stats?.completed || 0} 
             color="text-neon-green" 
           />
           <StatCard 
             icon={Clock} 
-            label="DUE TODAY" 
+            label="TODAY" 
             value={stats?.due_today || 0} 
             color="text-neon-pink" 
           />
@@ -342,51 +482,124 @@ const Dashboard = () => {
 
         {/* Task List */}
         <div className="bg-card/30 border border-border/50 clip-cyber backdrop-blur-sm">
-          <div className="flex items-center justify-between p-6 border-b border-border/50">
-            <h2 className="font-heading text-2xl font-bold tracking-wider">MISSION LOG</h2>
-            <Button
-              onClick={() => {
-                setEditingTask(null);
-                setTaskModalOpen(true);
-              }}
-              className="btn-cyber bg-primary text-primary-foreground hover:bg-primary/80 font-heading tracking-widest clip-cyber"
-              data-testid="add-task-btn"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              NEW TASK
-            </Button>
+          {/* Header with Search and Filters */}
+          <div className="p-4 md:p-6 border-b border-border/50 space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <h2 className="font-heading text-xl md:text-2xl font-bold tracking-wider">MISSION LOG</h2>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowFilters(!showFilters)}
+                  className={`font-heading tracking-wider ${showFilters ? 'border-primary text-primary' : ''}`}
+                  data-testid="toggle-filters-btn"
+                >
+                  <Filter className="w-4 h-4 mr-2" />
+                  FILTER
+                </Button>
+                <Button
+                  onClick={() => {
+                    setEditingTask(null);
+                    setTaskModalOpen(true);
+                  }}
+                  className="btn-cyber bg-primary text-primary-foreground hover:bg-primary/80 font-heading tracking-widest clip-cyber flex-1 sm:flex-none"
+                  data-testid="add-task-btn"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  <span className="hidden sm:inline">NEW TASK</span>
+                  <span className="sm:hidden">NEW</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Search and Filter Controls */}
+            {showFilters && (
+              <div className="space-y-3 animate-fade-in">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search tasks..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10 bg-input border-border font-body"
+                    data-testid="search-input"
+                  />
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Select value={filterCategory} onValueChange={setFilterCategory}>
+                    <SelectTrigger className="bg-input border-border font-body flex-1" data-testid="filter-category">
+                      <SelectValue placeholder="Category" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-card border-border">
+                      <SelectItem value="all">All Categories</SelectItem>
+                      {categories.map((cat) => (
+                        <SelectItem key={cat.category_id} value={cat.category_id}>
+                          {cat.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={filterPriority} onValueChange={setFilterPriority}>
+                    <SelectTrigger className="bg-input border-border font-body flex-1" data-testid="filter-priority">
+                      <SelectValue placeholder="Priority" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-card border-border">
+                      <SelectItem value="all">All Priorities</SelectItem>
+                      <SelectItem value="low">Low</SelectItem>
+                      <SelectItem value="medium">Medium</SelectItem>
+                      <SelectItem value="high">High</SelectItem>
+                      <SelectItem value="urgent">Urgent</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {hasActiveFilters && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={clearFilters}
+                      className="text-muted-foreground hover:text-foreground"
+                      data-testid="clear-filters-btn"
+                    >
+                      <X className="w-4 h-4 mr-1" />
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <div className="px-6 pt-4">
-              <TabsList className="bg-muted/50 p-1">
-                <TabsTrigger value="all" className="font-heading tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            <div className="px-4 md:px-6 pt-4 overflow-x-auto">
+              <TabsList className="bg-muted/50 p-1 w-full sm:w-auto">
+                <TabsTrigger value="all" className="font-heading tracking-wider text-xs md:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                   ALL
                 </TabsTrigger>
-                <TabsTrigger value="pending" className="font-heading tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                <TabsTrigger value="pending" className="font-heading tracking-wider text-xs md:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                   PENDING
                 </TabsTrigger>
-                <TabsTrigger value="in_progress" className="font-heading tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  IN PROGRESS
+                <TabsTrigger value="in_progress" className="font-heading tracking-wider text-xs md:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  ACTIVE
                 </TabsTrigger>
-                <TabsTrigger value="completed" className="font-heading tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                  COMPLETED
+                <TabsTrigger value="completed" className="font-heading tracking-wider text-xs md:text-sm data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+                  DONE
                 </TabsTrigger>
               </TabsList>
             </div>
 
-            <TabsContent value={activeTab} className="p-6 pt-4">
-              <ScrollArea className="h-[500px]">
+            <TabsContent value={activeTab} className="p-4 md:p-6 pt-4">
+              <ScrollArea className="h-[400px] md:h-[500px]">
                 {filteredTasks.length === 0 ? (
                   <div className="text-center py-12">
-                    <Target className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                    <p className="font-heading text-lg text-muted-foreground">NO TASKS FOUND</p>
-                    <p className="font-mono text-sm text-muted-foreground mt-2">
-                      // Click "NEW TASK" to create your first mission
+                    <Target className="w-12 h-12 md:w-16 md:h-16 mx-auto text-muted-foreground mb-4" />
+                    <p className="font-heading text-base md:text-lg text-muted-foreground">NO TASKS FOUND</p>
+                    <p className="font-mono text-xs md:text-sm text-muted-foreground mt-2">
+                      {hasActiveFilters 
+                        ? '// Try adjusting your filters' 
+                        : '// Click "NEW TASK" to create your first mission'}
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-3 md:space-y-4">
                     {filteredTasks.map((task) => (
                       <TaskCard
                         key={task.task_id}
@@ -436,14 +649,15 @@ const Dashboard = () => {
   );
 };
 
-// Stat Card Component
+// Stat Card Component - Responsive
 const StatCard = ({ icon: Icon, label, value, color }) => (
-  <div className="bg-card/50 border border-border/50 p-4 clip-cyber cyber-card">
-    <div className="flex items-center gap-3">
-      <Icon className={`w-5 h-5 ${color}`} />
+  <div className="bg-card/50 border border-border/50 p-2 md:p-4 clip-cyber cyber-card">
+    <div className="flex flex-col md:flex-row items-center md:items-center gap-1 md:gap-3 text-center md:text-left">
+      <Icon className={`w-4 h-4 md:w-5 md:h-5 ${color}`} />
       <div>
-        <p className="font-mono text-xs text-muted-foreground">{label}</p>
-        <p className={`font-heading text-2xl font-bold ${color}`}>{value}</p>
+        <p className="font-mono text-[8px] md:text-xs text-muted-foreground hidden md:block">{label}</p>
+        <p className={`font-heading text-lg md:text-2xl font-bold ${color}`}>{value}</p>
+        <p className="font-mono text-[8px] text-muted-foreground md:hidden">{label}</p>
       </div>
     </div>
   </div>
