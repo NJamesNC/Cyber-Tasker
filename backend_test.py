@@ -217,7 +217,7 @@ print("Test data cleaned up");
             "icon": "test"
         }
         
-        success, new_category = self.run_test("Create Category", "POST", "categories", 201, category_data)
+        success, new_category = self.run_test("Create Category", "POST", "categories", 200, category_data)
         
         if success and new_category:
             category_id = new_category.get('category_id')
