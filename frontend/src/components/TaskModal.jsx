@@ -24,7 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from './ui/popover';
-import { CalendarIcon, Bell, X, Repeat } from 'lucide-react';
+import { CalendarIcon, Bell, X, Repeat, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 
 const priorities = [
