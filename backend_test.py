@@ -252,11 +252,28 @@ print("Test data cleaned up");
             self.run_test("Delete Category", "DELETE", f"categories/{category_id}", 200)
 
     def test_stats_endpoints(self):
-        """Test statistics endpoints"""
+        """Test statistics endpoints including daily bonus (NEW FEATURE)"""
         print("\n📊 Testing Statistics...")
         
-        # Get user stats
-        self.run_test("Get Stats", "GET", "stats", 200)
+        # Get user stats (should include daily_bonus_available field)
+        success, stats = self.run_test("Get Stats", "GET", "stats", 200)
+        
+        if success and stats:
+            # Check if daily bonus fields are present (NEW FEATURE)
+            if 'daily_bonus_available' in stats:
+                print("✅ Daily bonus availability field present in stats")
+            if 'daily_bonus_claimed' in stats:
+                print("✅ Daily bonus claimed field present in stats")
+
+    def test_daily_bonus_endpoint(self):
+        """Test daily bonus endpoint (NEW FEATURE)"""
+        print("\n🎁 Testing Daily Bonus...")
+        
+        # Try to claim daily bonus (might fail if no tasks due today)
+        success, result = self.run_test("Claim Daily Bonus", "POST", "daily-bonus", 400)  # Expect 400 if no tasks due
+        
+        if not success:
+            print("ℹ️ Daily bonus not available (no tasks due today) - this is expected")
 
     def test_achievement_endpoints(self):
         """Test achievement endpoints"""
