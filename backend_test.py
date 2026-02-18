@@ -394,10 +394,12 @@ print("Test data cleaned up");
             self.test_basic_endpoints()
             self.test_auth_endpoints()
             self.test_task_endpoints()
+            self.test_template_endpoints()  # PHASE 3 FEATURE TEST
+            self.test_task_reordering()     # PHASE 3 FEATURE TEST
             self.test_category_endpoints()
-            self.test_category_filter()  # NEW FEATURE TEST
+            self.test_category_filter()
             self.test_stats_endpoints()
-            self.test_daily_bonus_endpoint()  # NEW FEATURE TEST
+            self.test_daily_bonus_endpoint()
             self.test_achievement_endpoints()
             self.test_alarm_endpoints()
             
