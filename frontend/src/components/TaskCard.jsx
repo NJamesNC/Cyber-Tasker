@@ -166,7 +166,44 @@ export const TaskCard = ({
                 {format(dueDate, 'MMM d')}
               </Badge>
             )}
+            
+            {/* Subtasks indicator */}
+            {hasSubtasks && (
+              <Badge 
+                variant="outline"
+                className="font-mono text-[10px] md:text-xs text-muted-foreground border-border cursor-pointer hover:border-primary"
+                onClick={() => setShowSubtasks(!showSubtasks)}
+              >
+                <ListChecks className="w-2.5 h-2.5 md:w-3 md:h-3 mr-1" />
+                {completedSubtasks}/{subtasks.length}
+                {showSubtasks ? <ChevronUp className="w-3 h-3 ml-1" /> : <ChevronDown className="w-3 h-3 ml-1" />}
+              </Badge>
+            )}
           </div>
+          
+          {/* Subtasks List */}
+          {hasSubtasks && showSubtasks && (
+            <div className="mt-3 ml-6 md:ml-8 space-y-2 animate-fade-in">
+              {subtasks.map((subtask) => (
+                <div 
+                  key={subtask.subtask_id}
+                  className="flex items-center gap-2 group"
+                >
+                  <Checkbox
+                    checked={subtask.completed}
+                    onCheckedChange={() => handleSubtaskToggle(subtask.subtask_id, subtask.completed)}
+                    className="border-muted-foreground data-[state=checked]:bg-neon-green data-[state=checked]:border-neon-green"
+                    disabled={isCompleted}
+                  />
+                  <span className={`font-mono text-xs md:text-sm ${
+                    subtask.completed ? 'line-through text-muted-foreground' : 'text-foreground'
+                  }`}>
+                    {subtask.title}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Actions */}
