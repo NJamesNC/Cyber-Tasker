@@ -593,6 +593,53 @@ async def create_next_recurring_task(task: dict, user_id: str):
     new_task.pop("_id", None)
     return new_task
 
+@api_router.post("/tasks/reorder")
+async def reorder_tasks(request: Request):
+    """Reorder tasks by updating their order values"""
+    user = await get_current_user(request)
+    data = await request.json()
+    task_orders = data.get("task_orders", [])  # [{task_id: "xxx", order: 1}, ...]
+    
+    for item in task_orders:
+        await db.tasks.update_one(
+            {"task_id": item["task_id"], "user_id": user["user_id"]},
+            {"$set": {"order": item["order"]}}
+        )
+    
+    return {"message": "Tasks reordered successfully"}
+
+@api_router.put("/tasks/{task_id}/subtasks/{subtask_id}")
+async def update_subtask(task_id: str, subtask_id: str, request: Request):
+    """Update a subtask (toggle completion)"""
+    user = await get_current_user(request)
+    data = await request.json()
+    
+    task = await db.tasks.find_one(
+        {"task_id": task_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    subtasks = task.get("subtasks", [])
+    updated = False
+    for st in subtasks:
+        if st["subtask_id"] == subtask_id:
+            st["completed"] = data.get("completed", not st["completed"])
+            updated = True
+            break
+    
+    if not updated:
+        raise HTTPException(status_code=404, detail="Subtask not found")
+    
+    await db.tasks.update_one(
+        {"task_id": task_id},
+        {"$set": {"subtasks": subtasks, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"subtasks": subtasks}
+
 @api_router.delete("/tasks/{task_id}")
 async def delete_task(task_id: str, request: Request):
     """Delete a task"""
@@ -607,6 +654,118 @@ async def delete_task(task_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Task not found")
     
     return {"message": "Task deleted successfully"}
+
+# ============== TEMPLATE ENDPOINTS ==============
+
+@api_router.get("/templates")
+async def get_templates(request: Request):
+    """Get all templates for current user"""
+    user = await get_current_user(request)
+    templates = await db.templates.find(
+        {"user_id": user["user_id"]},
+        {"_id": 0}
+    ).to_list(100)
+    return templates
+
+@api_router.post("/templates")
+async def create_template(template: TemplateCreate, request: Request):
+    """Create a new template"""
+    user = await get_current_user(request)
+    
+    subtasks = []
+    if template.subtasks:
+        for st in template.subtasks:
+            subtasks.append({
+                "subtask_id": f"sub_{uuid.uuid4().hex[:8]}",
+                "title": st.title,
+                "completed": False
+            })
+    
+    new_template = {
+        "template_id": f"tmpl_{uuid.uuid4().hex[:12]}",
+        "user_id": user["user_id"],
+        "name": template.name,
+        "title": template.title,
+        "description": template.description or "",
+        "category_id": template.category_id,
+        "priority": template.priority,
+        "subtasks": subtasks,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.templates.insert_one(new_template)
+    new_template.pop("_id", None)
+    return new_template
+
+@api_router.post("/templates/{template_id}/apply")
+async def apply_template(template_id: str, request: Request):
+    """Create a new task from a template"""
+    user = await get_current_user(request)
+    data = await request.json()
+    
+    template = await db.templates.find_one(
+        {"template_id": template_id, "user_id": user["user_id"]},
+        {"_id": 0}
+    )
+    
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    
+    # Get max order
+    max_order_task = await db.tasks.find_one(
+        {"user_id": user["user_id"]},
+        {"order": 1},
+        sort=[("order", -1)]
+    )
+    next_order = (max_order_task.get("order", 0) if max_order_task else 0) + 1
+    
+    # Reset subtask IDs and completion
+    subtasks = []
+    for st in template.get("subtasks", []):
+        subtasks.append({
+            "subtask_id": f"sub_{uuid.uuid4().hex[:8]}",
+            "title": st["title"],
+            "completed": False
+        })
+    
+    now = datetime.now(timezone.utc).isoformat()
+    new_task = {
+        "task_id": f"task_{uuid.uuid4().hex[:12]}",
+        "user_id": user["user_id"],
+        "title": template["title"],
+        "description": template.get("description", ""),
+        "category_id": template.get("category_id"),
+        "priority": template.get("priority", "medium"),
+        "status": "pending",
+        "due_date": data.get("due_date"),
+        "alarm_time": data.get("alarm_time"),
+        "alarm_enabled": data.get("alarm_enabled", False),
+        "recurrence": data.get("recurrence"),
+        "subtasks": subtasks,
+        "order": next_order,
+        "created_at": now,
+        "updated_at": now,
+        "completed_at": None
+    }
+    
+    await db.tasks.insert_one(new_task)
+    new_task.pop("_id", None)
+    return new_task
+
+@api_router.delete("/templates/{template_id}")
+async def delete_template(template_id: str, request: Request):
+    """Delete a template"""
+    user = await get_current_user(request)
+    
+    result = await db.templates.delete_one({
+        "template_id": template_id,
+        "user_id": user["user_id"]
+    })
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Template not found")
+    
+    return {"message": "Template deleted successfully"}
 
 # ============== CATEGORY ENDPOINTS ==============
 
