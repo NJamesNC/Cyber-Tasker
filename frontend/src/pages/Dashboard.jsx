@@ -588,7 +588,17 @@ const Dashboard = () => {
           <div className="p-4 md:p-6 border-b border-border/50 space-y-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <h2 className="font-heading text-xl md:text-2xl font-bold tracking-wider">MISSION LOG</h2>
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTemplatesModalOpen(true)}
+                  className="font-heading tracking-wider border-secondary text-secondary hover:bg-secondary/10"
+                  data-testid="templates-btn"
+                >
+                  <FileText className="w-4 h-4 mr-2" />
+                  <span className="hidden sm:inline">TEMPLATES</span>
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
