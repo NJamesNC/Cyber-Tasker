@@ -17,13 +17,31 @@ import { TaskModal } from '../components/TaskModal';
 import { AchievementModal } from '../components/AchievementModal';
 import { AlarmNotification } from '../components/AlarmNotification';
 import { DailyBonusCard } from '../components/DailyBonusCard';
+import { FocusMode } from '../components/FocusMode';
+import { TemplatesModal } from '../components/TemplatesModal';
 import { Toaster } from '../components/ui/sonner';
 import { toast } from 'sonner';
 import { 
   Plus, LogOut, Zap, Target, Flame, Clock, 
   CheckCircle, Circle, PlayCircle, AlertTriangle,
-  User, Search, Filter, Bell, X, Menu
+  User, Search, Filter, Bell, X, FileText, Crosshair, GripVertical
 } from 'lucide-react';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -45,7 +63,14 @@ const Dashboard = () => {
   const [filterPriority, setFilterPriority] = useState('all');
   const [showFilters, setShowFilters] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [focusModeOpen, setFocusModeOpen] = useState(false);
+  const [templatesModalOpen, setTemplatesModalOpen] = useState(false);
+
+  // DnD sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
   // Check authentication
   useEffect(() => {
