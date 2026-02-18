@@ -529,6 +529,41 @@ const Dashboard = () => {
               FOCUS
             </Button>
             
+            {/* Export Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden sm:flex text-muted-foreground hover:text-neon-green"
+                  data-testid="export-btn"
+                >
+                  <Download className="w-5 h-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="bg-card border-border">
+                <DropdownMenuItem onClick={handleExportPDF} className="font-mono text-sm cursor-pointer">
+                  <Download className="w-4 h-4 mr-2" />
+                  EXPORT PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleExportJSON} className="font-mono text-sm cursor-pointer">
+                  <FileText className="w-4 h-4 mr-2" />
+                  EXPORT JSON
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            
+            {/* Settings Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSettingsModalOpen(true)}
+              className="hidden sm:flex text-muted-foreground hover:text-foreground"
+              data-testid="settings-btn"
+            >
+              <Settings className="w-5 h-5" />
+            </Button>
+            
             {/* Desktop Stats */}
             <div 
               className="hidden lg:flex items-center gap-4 xl:gap-6 bg-card/50 border border-border/50 px-4 xl:px-6 py-2 clip-cyber cursor-pointer hover:border-primary/50 transition-colors"
