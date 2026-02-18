@@ -154,6 +154,7 @@ const Dashboard = () => {
       if (tasksRes.ok) setTasks(await tasksRes.json());
       if (categoriesRes.ok) setCategories(await categoriesRes.json());
       if (statsRes.ok) setStats(await statsRes.json());
+      if (sharedRes.ok) setSharedTasks(await sharedRes.json());
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('Failed to load data');
@@ -168,6 +169,34 @@ const Dashboard = () => {
     }, 300);
     return () => clearTimeout(debounce);
   }, [fetchData]);
+
+  // Export handlers
+  const handleExportPDF = async () => {
+    try {
+      toast.loading('Generating PDF...');
+      await exportToPDF();
+      toast.dismiss();
+      toast.success('PDF exported successfully');
+    } catch (error) {
+      toast.dismiss();
+      toast.error('Failed to export PDF');
+    }
+  };
+
+  const handleExportJSON = async () => {
+    try {
+      await exportToJSON();
+      toast.success('JSON exported successfully');
+    } catch (error) {
+      toast.error('Failed to export JSON');
+    }
+  };
+
+  // Share task handler
+  const handleShareTask = (task) => {
+    setTaskToShare(task);
+    setShareTaskModalOpen(true);
+  };
 
   // Check for alarms and send browser notifications
   useEffect(() => {
