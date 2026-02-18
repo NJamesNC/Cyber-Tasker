@@ -1,77 +1,61 @@
 # NeonNexus - Cyberpunk Task Manager PRD
 
 ## Overview
-A Notion-style task manager with cyberpunk aesthetic, gamification, and productivity features.
+Full-featured task manager with cyberpunk aesthetics, gamification, and productivity analytics.
 
-## What's Been Implemented
+## All Implemented Features
 
 ### Phase 1 - MVP
-- [x] Google OAuth authentication (Emergent-managed)
+- [x] Google OAuth authentication
 - [x] Task CRUD with categories, priorities, due dates
-- [x] XP/Level/Streak gamification system
-- [x] Achievement badges system
-- [x] In-app alarm notifications with sound
+- [x] XP/Level/Streak gamification
+- [x] Achievement badges (10 badges)
+- [x] In-app alarm notifications
 
-### Phase 2 - Enhancements  
+### Phase 2 - Enhancements
 - [x] Mobile responsive design
 - [x] Task search and filters
-- [x] Recurring tasks (daily, weekly, monthly)
+- [x] Recurring tasks
 - [x] Browser push notifications
-- [x] Daily Mission Bonus system
+- [x] Daily Mission Bonus
 
-### Phase 3 - Advanced Features (Latest)
-- [x] **Drag-and-drop task reordering** - @dnd-kit integration
-- [x] **Subtasks/Checklists** - Add checklist items to tasks
-- [x] **Task Templates** - Create and apply reusable templates
-- [x] **Focus Mode with Pomodoro** - 25min work / 5min break cycles
-- [x] Full-screen focus experience
-- [x] Sound toggle and timer controls
+### Phase 3 - Advanced Features
+- [x] Drag-and-drop reordering
+- [x] Subtasks/Checklists
+- [x] Task Templates
+- [x] Focus Mode with Pomodoro
 
-## Technical Stack
-- **Frontend**: React + Tailwind + Shadcn/UI + @dnd-kit
-- **Backend**: FastAPI + MongoDB
-- **Auth**: Emergent Google OAuth
-- **Fonts**: Orbitron, Rajdhani, Share Tech Mono
+### Phase 4 - Analytics & Social (Latest)
+- [x] **Analytics Dashboard** - Charts for weekly activity, category/priority distribution
+- [x] **Calendar View** - Monthly view with tasks on due dates
+- [x] **Weekly Review** - Shareable summary card with stats
 
 ## API Endpoints
 
-### Tasks
-- `GET /api/tasks` - List with search, category, priority filters
-- `POST /api/tasks` - Create with subtasks
-- `PUT /api/tasks/{id}` - Update task
-- `DELETE /api/tasks/{id}` - Delete task
-- `POST /api/tasks/reorder` - Reorder tasks
-- `PUT /api/tasks/{id}/subtasks/{subtask_id}` - Toggle subtask
+### Core
+- GET/POST/PUT/DELETE /api/tasks
+- POST /api/tasks/reorder
+- PUT /api/tasks/{id}/subtasks/{id}
 
 ### Templates
-- `GET /api/templates` - List templates
-- `POST /api/templates` - Create template
-- `POST /api/templates/{id}/apply` - Create task from template
-- `DELETE /api/templates/{id}` - Delete template
+- GET/POST/DELETE /api/templates
+- POST /api/templates/{id}/apply
+
+### Analytics & Review
+- GET /api/analytics - Weekly stats, category/priority charts
+- GET /api/calendar - Tasks by month
+- GET /api/weekly-review - Shareable weekly summary
 
 ### Other
-- `GET /api/stats` - User stats with daily bonus
-- `POST /api/daily-bonus` - Claim daily bonus
-- `GET /api/achievements` - All achievements
+- GET /api/stats, /api/achievements
+- POST /api/daily-bonus
 
-## Architecture
-```
-/app/
-├── backend/server.py     # All API endpoints
-├── frontend/src/
-│   ├── pages/Dashboard.jsx
-│   ├── components/
-│   │   ├── TaskCard.jsx (with subtasks)
-│   │   ├── TaskModal.jsx (with subtasks input)
-│   │   ├── FocusMode.jsx (Pomodoro timer)
-│   │   ├── TemplatesModal.jsx
-│   │   ├── DailyBonusCard.jsx
-│   │   └── AlarmNotification.jsx
-│   └── context/AuthContext.jsx
-```
+## Tech Stack
+- Frontend: React + Tailwind + Shadcn/UI + Recharts + @dnd-kit
+- Backend: FastAPI + MongoDB
+- Auth: Emergent Google OAuth
 
-## Next Action Items
-1. Calendar view integration
-2. Task analytics dashboard
-3. Team/shared tasks
-4. Custom sounds for alarms
+## Next Steps
+- Team/shared tasks
+- Custom sounds
+- Export to PDF
