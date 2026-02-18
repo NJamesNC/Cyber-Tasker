@@ -144,10 +144,11 @@ const Dashboard = () => {
         tasksUrl += `?${params.toString()}`;
       }
 
-      const [tasksRes, categoriesRes, statsRes] = await Promise.all([
+      const [tasksRes, categoriesRes, statsRes, sharedRes] = await Promise.all([
         fetch(tasksUrl, { credentials: 'include' }),
         fetch(`${API_URL}/api/categories`, { credentials: 'include' }),
         fetch(`${API_URL}/api/stats`, { credentials: 'include' }),
+        fetch(`${API_URL}/api/shared-tasks`, { credentials: 'include' }),
       ]);
 
       if (tasksRes.ok) setTasks(await tasksRes.json());
