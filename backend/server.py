@@ -377,13 +377,31 @@ async def get_tasks(
             {"description": {"$regex": search, "$options": "i"}}
         ]
     
-    tasks = await db.tasks.find(query, {"_id": 0}).to_list(1000)
+    tasks = await db.tasks.find(query, {"_id": 0}).sort("order", 1).to_list(1000)
     return tasks
 
 @api_router.post("/tasks")
 async def create_task(task: TaskCreate, request: Request):
     """Create a new task"""
     user = await get_current_user(request)
+    
+    # Get max order for user's tasks
+    max_order_task = await db.tasks.find_one(
+        {"user_id": user["user_id"]},
+        {"order": 1},
+        sort=[("order", -1)]
+    )
+    next_order = (max_order_task.get("order", 0) if max_order_task else 0) + 1
+    
+    # Process subtasks
+    subtasks = []
+    if task.subtasks:
+        for st in task.subtasks:
+            subtasks.append({
+                "subtask_id": f"sub_{uuid.uuid4().hex[:8]}",
+                "title": st.title,
+                "completed": st.completed
+            })
     
     now = datetime.now(timezone.utc).isoformat()
     new_task = {
@@ -398,6 +416,12 @@ async def create_task(task: TaskCreate, request: Request):
         "alarm_time": task.alarm_time,
         "alarm_enabled": task.alarm_enabled,
         "recurrence": task.recurrence,
+        "subtasks": subtasks,
+        "order": task.order if task.order is not None else next_order,
+        "created_at": now,
+        "updated_at": now,
+        "completed_at": None
+    }
         "created_at": now,
         "updated_at": now,
         "completed_at": None
