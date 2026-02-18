@@ -1,0 +1,177 @@
+{
+  "design_system": {
+    "identity": {
+      "name": "NeonNexus",
+      "theme": "Cyberpunk",
+      "mode": "dark",
+      "emotional_tone": "High-energy, rebellious, futuristic, immersive",
+      "core_principles": [
+        "Fusion over Imitation: Mix high-tech HUDs with gritty street graffiti.",
+        "Emotion First: Every interaction should feel like hacking a terminal.",
+        "Content is King: Data is beautiful, but style is mandatory.",
+        "Contrast: Extreme contrast between deep blacks and neon lights."
+      ]
+    },
+    "typography": {
+      "font_family": {
+        "headings": "Orbitron, sans-serif",
+        "body": "Rajdhani, sans-serif",
+        "mono": "Share Tech Mono, monospace"
+      },
+      "scale": {
+        "h1": "text-5xl md:text-7xl font-black tracking-tighter uppercase",
+        "h2": "text-4xl md:text-5xl font-bold tracking-tight uppercase",
+        "h3": "text-2xl md:text-3xl font-bold tracking-wide uppercase",
+        "body": "text-base md:text-lg font-medium tracking-normal",
+        "caption": "text-xs md:text-sm font-mono tracking-widest uppercase opacity-70"
+      },
+      "imports": [
+        "https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&family=Share+Tech+Mono&display=swap"
+      ]
+    },
+    "colors": {
+      "palette": {
+        "background": "#050505",
+        "foreground": "#e0e0e0",
+        "card": "#0a0f14",
+        "card_foreground": "#ffffff",
+        "primary": "#ff00ff",
+        "primary_foreground": "#000000",
+        "secondary": "#00ffff",
+        "secondary_foreground": "#000000",
+        "accent": "#fcee0a",
+        "accent_foreground": "#000000",
+        "destructive": "#ff2a2a",
+        "destructive_foreground": "#ffffff",
+        "muted": "#1a1f24",
+        "muted_foreground": "#888888",
+        "border": "#2a2f34",
+        "input": "#1a1f24",
+        "ring": "#ff00ff"
+      },
+      "gradients": {
+        "primary": "linear-gradient(135deg, #ff00ff 0%, #00ffff 100%)",
+        "dark_overlay": "linear-gradient(to bottom, rgba(5,5,5,0) 0%, rgba(5,5,5,0.8) 100%)",
+        "neon_glow": "0 0 10px #ff00ff, 0 0 20px #ff00ff"
+      }
+    },
+    "layout": {
+      "spacing": {
+        "container_padding": "p-4 md:p-8 lg:p-12",
+        "section_gap": "gap-8 md:gap-12",
+        "component_gap": "gap-4"
+      },
+      "grid": {
+        "dashboard": "grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6",
+        "bento": "grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-4"
+      },
+      "border_radius": {
+        "default": "rounded-none",
+        "card": "rounded-none",
+        "button": "rounded-sm"
+      }
+    },
+    "components": {
+      "buttons": {
+        "primary": "bg-primary text-primary-foreground hover:bg-primary/80 font-bold uppercase tracking-widest clip-path-angled transition-all duration-200 hover:shadow-[0_0_15px_rgba(255,0,255,0.5)]",
+        "secondary": "bg-transparent border border-secondary text-secondary hover:bg-secondary/10 font-bold uppercase tracking-widest clip-path-angled transition-all duration-200 hover:shadow-[0_0_15px_rgba(0,255,255,0.5)]",
+        "ghost": "hover:bg-accent/10 text-accent hover:text-accent font-mono uppercase tracking-widest"
+      },
+      "cards": {
+        "base": "bg-card border border-border/50 relative overflow-hidden group hover:border-primary/50 transition-colors duration-300",
+        "cyber": "relative bg-card border-l-4 border-l-primary border-t border-r border-b border-border/30 p-6 clip-path-cyber shadow-lg backdrop-blur-sm"
+      },
+      "inputs": {
+        "base": "bg-input border-border/50 focus:border-primary focus:ring-1 focus:ring-primary/50 rounded-none font-mono text-sm placeholder:text-muted-foreground/50"
+      }
+    },
+    "visual_enhancers": {
+      "effects": [
+        "Scanlines: Overlay a repeating linear gradient to simulate CRT screens.",
+        "Glitch: Use CSS animations for text glitch effects on hover.",
+        "Neon Glow: Box-shadows and text-shadows are mandatory for key elements.",
+        "Angled Edges: Use `clip-path: polygon(0 0, 100% 0, 100% 85%, 95% 100%, 0 100%)` for containers."
+      ],
+      "textures": {
+        "noise": "url('data:image/svg+xml;base64,...') opacity-5",
+        "grid": "linear-gradient(to right, #2a2f34 1px, transparent 1px), linear-gradient(to bottom, #2a2f34 1px, transparent 1px)"
+      }
+    },
+    "assets": {
+      "images": {
+        "hero_bg": {
+          "url": "https://images.unsplash.com/photo-1728330458318-70438beffc44",
+          "alt": "Cyberpunk city street at night with neon signs",
+          "usage": "Main landing page background with heavy dark overlay"
+        },
+        "texture_graffiti": {
+          "url": "https://images.unsplash.com/photo-1614626169359-723b7736be48",
+          "alt": "Neon graffiti wall texture",
+          "usage": "Background for 'About' or 'Features' sections to add grit"
+        },
+        "character_avatar": {
+          "url": "https://images.unsplash.com/photo-1564157212225-38fcc211e977",
+          "alt": "Futuristic fembot character",
+          "usage": "Default user avatar or AI assistant persona"
+        },
+        "neon_sign": {
+          "url": "https://images.unsplash.com/photo-1688377051459-aebb99b42bff",
+          "alt": "Neon sign with Asian writing",
+          "usage": "Decorative element in the dashboard sidebar or footer"
+        }
+      },
+      "icons": {
+        "library": "lucide-react",
+        "style": "Stroke width 1.5px, sharp edges where possible"
+      }
+    },
+    "motion": {
+      "transitions": "transition-all duration-200 ease-out",
+      "animations": {
+        "hover": "hover:-translate-y-1 hover:shadow-lg",
+        "click": "active:scale-95",
+        "fade_in": "animate-in fade-in duration-500",
+        "slide_up": "animate-in slide-in-from-bottom-4 duration-500"
+      }
+    },
+    "accessibility": {
+      "contrast": "Ensure neon text has sufficient contrast against dark backgrounds. Use drop shadows if necessary.",
+      "reduced_motion": "Disable glitch effects and heavy animations if prefers-reduced-motion is true.",
+      "focus_states": "Visible neon ring focus indicators are mandatory."
+    }
+  },
+  "instructions_to_main_agent": {
+    "setup": [
+      "Install fonts: Orbitron, Rajdhani, Share Tech Mono.",
+      "Configure Tailwind theme with the provided colors and fonts.",
+      "Create a global CSS file for custom utility classes (e.g., .clip-path-cyber, .scanlines).",
+      "Install 'sonner' for toasts and 'lucide-react' for icons."
+    ],
+    "implementation_rules": [
+      "DO NOT use rounded corners heavily. Prefer sharp, angled edges.",
+      "Use the 'bento' grid system for the dashboard layout.",
+      "Apply the 'scanlines' overlay to the entire app body (with low opacity).",
+      "Use the provided image URLs for backgrounds and placeholders.",
+      "Ensure all interactive elements have hover states that 'glow'.",
+      "Gamification elements (XP, badges) should look like video game HUDs."
+    ],
+    "universal_guidelines": [
+      "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+      "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+      "Create depth through layered design elements with z-index hierarchy.",
+      "Use glass-morphism effects with backdrop filters (12-24px blur).",
+      "You MUST NOT apply universal transition. Eg: transition: all.",
+      "You MUST NOT center align the app container.",
+      "Always use modern button styles like pill-shaped, or sharp button with interaction animations & color relevant to the app style.",
+      "NEVER: use AI assistant Emoji characters like 🤖🧠💭💡🔮 for icons.",
+      "Every interaction needs micro-animations - hover states, transitions, parallax effects, and entrance animations.",
+      "Use 2-3x more spacing than feels comfortable.",
+      "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+      "Main agent relies on these image URLs. Missing categories = main agent will use placeholder text which is FORBIDDEN.",
+      "Prioritize using pre-existing components from src/components/ui when applicable.",
+      "Components MUST use named exports.",
+      "Pages MUST use default exports.",
+      "Use 'sonner' for toasts."
+    ]
+  }
+}
