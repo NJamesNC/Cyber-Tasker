@@ -171,37 +171,63 @@ print("Test data cleaned up");
         self.run_test("Logout", "POST", "auth/logout", 200)
 
     def test_task_endpoints(self):
-        """Test task management endpoints"""
+        """Test task management endpoints including new features"""
         print("\n📋 Testing Task Management...")
         
         # Get tasks (should be empty initially)
         success, tasks = self.run_test("Get Tasks", "GET", "tasks", 200)
         
-        # Create a task
+        # Create a task with recurrence (NEW FEATURE)
         task_data = {
-            "title": "Test Task",
-            "description": "This is a test task",
+            "title": "Deploy Application",
+            "description": "Deploy the application to production",
             "priority": "high",
             "due_date": (datetime.now() + timedelta(days=1)).isoformat(),
             "alarm_enabled": True,
-            "alarm_time": (datetime.now() + timedelta(hours=1)).isoformat()
+            "alarm_time": (datetime.now() + timedelta(hours=1)).isoformat(),
+            "recurrence": "daily"  # NEW: Test recurring task
         }
         
-        success, new_task = self.run_test("Create Task", "POST", "tasks", 200, task_data)
+        success, new_task = self.run_test("Create Recurring Task", "POST", "tasks", 200, task_data)
         
         if success and new_task:
             task_id = new_task.get('task_id')
+            
+            # Test search functionality (NEW FEATURE)
+            self.run_test("Search Tasks - Deploy", "GET", "tasks?search=Deploy", 200)
+            self.run_test("Search Tasks - Application", "GET", "tasks?search=Application", 200)
+            
+            # Test priority filter (NEW FEATURE)
+            self.run_test("Filter Tasks by Priority - High", "GET", "tasks?priority=high", 200)
+            self.run_test("Filter Tasks by Priority - Medium", "GET", "tasks?priority=medium", 200)
             
             # Update task
             update_data = {"status": "in_progress"}
             self.run_test("Update Task", "PUT", f"tasks/{task_id}", 200, update_data)
             
-            # Complete task (should earn XP)
+            # Complete task (should earn XP and create next recurring task)
             complete_data = {"status": "completed"}
-            self.run_test("Complete Task", "PUT", f"tasks/{task_id}", 200, complete_data)
+            success, result = self.run_test("Complete Recurring Task", "PUT", f"tasks/{task_id}", 200, complete_data)
+            
+            # Verify next recurring task was created
+            if success and result.get('next_recurring_task'):
+                print("✅ Next recurring task created successfully")
             
             # Delete task
             self.run_test("Delete Task", "DELETE", f"tasks/{task_id}", 200)
+
+    def test_category_filter(self):
+        """Test category filtering (NEW FEATURE)"""
+        print("\n📁 Testing Category Filtering...")
+        
+        # Get categories first
+        success, categories = self.run_test("Get Categories", "GET", "categories", 200)
+        
+        if success and categories:
+            # Test category filter with first available category
+            category_id = categories[0].get('category_id')
+            if category_id:
+                self.run_test("Filter Tasks by Category", "GET", f"tasks?category_id={category_id}", 200)
 
     def test_category_endpoints(self):
         """Test category management endpoints"""
