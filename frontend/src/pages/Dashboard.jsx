@@ -795,4 +795,37 @@ const StatCard = ({ icon: Icon, label, value, color }) => (
   </div>
 );
 
+// Sortable Task Card Wrapper for DnD
+const SortableTaskCard = (props) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: props.task.task_id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} className="relative group">
+      <div 
+        {...attributes} 
+        {...listeners}
+        className="absolute left-0 top-0 bottom-0 w-6 flex items-center justify-center cursor-grab opacity-0 group-hover:opacity-100 transition-opacity z-10"
+      >
+        <GripVertical className="w-4 h-4 text-muted-foreground" />
+      </div>
+      <div className="pl-4">
+        <TaskCard {...props} />
+      </div>
+    </div>
+  );
+};
+
 export default Dashboard;
