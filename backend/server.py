@@ -78,9 +78,11 @@ class TaskCreate(BaseModel):
     due_date: Optional[str] = None
     alarm_time: Optional[str] = None
     alarm_enabled: bool = False
+    alarm_sound: str = "default"  # default, gentle, urgent, melody
     recurrence: Optional[str] = None  # none, daily, weekly, monthly
     subtasks: Optional[List[SubtaskCreate]] = []
     order: Optional[int] = None
+    shared_with: Optional[List[str]] = []  # list of user emails to share with
 
 class TaskUpdate(BaseModel):
     title: Optional[str] = None
@@ -90,10 +92,12 @@ class TaskUpdate(BaseModel):
     due_date: Optional[str] = None
     alarm_time: Optional[str] = None
     alarm_enabled: Optional[bool] = None
+    alarm_sound: Optional[str] = None
     status: Optional[str] = None
     recurrence: Optional[str] = None
     subtasks: Optional[List[dict]] = None
     order: Optional[int] = None
+    shared_with: Optional[List[str]] = None
 
 class Task(BaseModel):
     task_id: str
@@ -106,9 +110,12 @@ class Task(BaseModel):
     due_date: Optional[str] = None
     alarm_time: Optional[str] = None
     alarm_enabled: bool = False
+    alarm_sound: str = "default"
     recurrence: Optional[str] = None
     subtasks: List[Subtask] = []
     order: int = 0
+    shared_with: List[str] = []
+    shared_by: Optional[str] = None  # email of user who shared
     created_at: str
     updated_at: str
     completed_at: Optional[str] = None
