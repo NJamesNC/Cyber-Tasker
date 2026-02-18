@@ -10,7 +10,7 @@ import {
 } from './ui/dropdown-menu';
 import { 
   MoreVertical, Edit, Trash2, CheckCircle, Clock, 
-  AlertTriangle, Bell, Circle, PlayCircle
+  AlertTriangle, Bell, Circle, PlayCircle, Repeat
 } from 'lucide-react';
 import { format, isPast, isToday } from 'date-fns';
 
@@ -68,13 +68,16 @@ export const TaskCard = ({
       <div className="flex items-start justify-between gap-4">
         {/* Left Section */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-3 mb-2">
-            <StatusIcon className={`w-5 h-5 ${status.color} flex-shrink-0`} />
-            <h3 className={`font-heading text-lg font-bold tracking-wide truncate ${isCompleted ? 'line-through' : ''}`}>
+          <div className="flex items-center gap-2 md:gap-3 mb-2">
+            <StatusIcon className={`w-4 h-4 md:w-5 md:h-5 ${status.color} flex-shrink-0`} />
+            <h3 className={`font-heading text-base md:text-lg font-bold tracking-wide truncate ${isCompleted ? 'line-through' : ''}`}>
               {task.title}
             </h3>
+            {task.recurrence && task.recurrence !== 'none' && (
+              <Repeat className="w-3 h-3 md:w-4 md:h-4 text-secondary flex-shrink-0" title={`Repeats ${task.recurrence}`} />
+            )}
             {task.alarm_enabled && !isCompleted && (
-              <Bell className="w-4 h-4 text-primary animate-pulse flex-shrink-0" />
+              <Bell className="w-3 h-3 md:w-4 md:h-4 text-primary animate-pulse flex-shrink-0" />
             )}
           </div>
           
