@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from './ui/dialog';
 import { Progress } from './ui/progress';
 import { ScrollArea } from './ui/scroll-area';
