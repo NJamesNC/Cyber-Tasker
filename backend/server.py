@@ -692,6 +692,7 @@ async def get_achievements(request: Request):
         {"id": "streak_30", "name": "Month Master", "description": "Complete tasks 30 days in a row", "icon": "flame", "xp": 500},
         {"id": "level_5", "name": "Level 5", "description": "Reach level 5", "icon": "zap", "xp": 100},
         {"id": "level_10", "name": "Level 10", "description": "Reach level 10", "icon": "zap", "xp": 200},
+        {"id": "daily_champion", "name": "Daily Champion", "description": "Complete all tasks due in a day", "icon": "award", "xp": 100},
     ]
     
     for achievement in all_achievements:
