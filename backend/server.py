@@ -562,11 +562,25 @@ async def get_stats(request: Request):
     
     # Get tasks due today
     today = datetime.now(timezone.utc).date().isoformat()
-    due_today = await db.tasks.count_documents({
+    due_today_tasks = await db.tasks.find({
         "user_id": user["user_id"],
         "due_date": {"$regex": f"^{today}"},
         "status": {"$ne": "completed"}
+    }, {"_id": 0}).to_list(100)
+    
+    due_today = len(due_today_tasks)
+    
+    # Get completed today tasks
+    completed_today = await db.tasks.count_documents({
+        "user_id": user["user_id"],
+        "due_date": {"$regex": f"^{today}"},
+        "status": "completed"
     })
+    
+    # Check if daily bonus is available (all due today tasks completed)
+    total_due_today = due_today + completed_today
+    daily_bonus_available = total_due_today > 0 and due_today == 0
+    daily_bonus_claimed = user.get("last_daily_bonus") == today
     
     # Get overdue tasks
     overdue = await db.tasks.count_documents({
@@ -581,6 +595,10 @@ async def get_stats(request: Request):
         "in_progress": status_map.get("in_progress", 0),
         "completed": status_map.get("completed", 0),
         "due_today": due_today,
+        "completed_today": completed_today,
+        "total_due_today": total_due_today,
+        "daily_bonus_available": daily_bonus_available and not daily_bonus_claimed,
+        "daily_bonus_claimed": daily_bonus_claimed,
         "overdue": overdue,
         "xp": user.get("xp", 0),
         "level": user.get("level", 1),
@@ -588,6 +606,72 @@ async def get_stats(request: Request):
         "tasks_completed": user.get("tasks_completed", 0),
         "badges": user.get("badges", []),
         "xp_to_next_level": 100 - (user.get("xp", 0) % 100)
+    }
+
+# ============== DAILY BONUS ENDPOINT ==============
+
+@api_router.post("/daily-bonus")
+async def claim_daily_bonus(request: Request):
+    """Claim daily mission bonus when all today's tasks are completed"""
+    user = await get_current_user(request)
+    today = datetime.now(timezone.utc).date().isoformat()
+    
+    # Check if already claimed today
+    if user.get("last_daily_bonus") == today:
+        raise HTTPException(status_code=400, detail="Daily bonus already claimed today")
+    
+    # Check if all due today tasks are completed
+    due_today_incomplete = await db.tasks.count_documents({
+        "user_id": user["user_id"],
+        "due_date": {"$regex": f"^{today}"},
+        "status": {"$ne": "completed"}
+    })
+    
+    if due_today_incomplete > 0:
+        raise HTTPException(status_code=400, detail="Not all today's tasks are completed")
+    
+    # Check if there were any tasks due today
+    total_due_today = await db.tasks.count_documents({
+        "user_id": user["user_id"],
+        "due_date": {"$regex": f"^{today}"}
+    })
+    
+    if total_due_today == 0:
+        raise HTTPException(status_code=400, detail="No tasks were due today")
+    
+    # Calculate bonus XP (50 base + 10 per task completed)
+    bonus_xp = 50 + (total_due_today * 10)
+    new_xp = user.get("xp", 0) + bonus_xp
+    new_level = calculate_level(new_xp)
+    old_level = user.get("level", 1)
+    level_up = new_level > old_level
+    
+    # Check for daily bonus badge
+    badges = user.get("badges", [])
+    new_badges = []
+    
+    if "daily_champion" not in badges:
+        badges.append("daily_champion")
+        new_badges.append({"id": "daily_champion", "name": "Daily Champion"})
+    
+    # Update user
+    await db.users.update_one(
+        {"user_id": user["user_id"]},
+        {"$set": {
+            "xp": new_xp,
+            "level": new_level,
+            "badges": badges,
+            "last_daily_bonus": today
+        }}
+    )
+    
+    return {
+        "bonus_xp": bonus_xp,
+        "total_xp": new_xp,
+        "level": new_level,
+        "level_up": level_up,
+        "new_badges": new_badges,
+        "message": f"Daily Mission Complete! +{bonus_xp} XP"
     }
 
 # ============== ACHIEVEMENTS ENDPOINT ==============
