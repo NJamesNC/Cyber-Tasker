@@ -469,6 +469,65 @@ async def update_task(task_id: str, task_update: TaskUpdate, request: Request):
         "new_badges": new_badges
     }
 
+async def create_next_recurring_task(task: dict, user_id: str):
+    """Create the next instance of a recurring task"""
+    recurrence = task.get("recurrence")
+    if not recurrence or recurrence == "none":
+        return None
+    
+    due_date = task.get("due_date")
+    alarm_time = task.get("alarm_time")
+    
+    if due_date:
+        due_dt = datetime.fromisoformat(due_date.replace('Z', '+00:00'))
+        if recurrence == "daily":
+            new_due = due_dt + timedelta(days=1)
+        elif recurrence == "weekly":
+            new_due = due_dt + timedelta(weeks=1)
+        elif recurrence == "monthly":
+            new_due = due_dt + timedelta(days=30)
+        else:
+            return None
+        new_due_date = new_due.isoformat()
+    else:
+        new_due_date = None
+    
+    if alarm_time:
+        alarm_dt = datetime.fromisoformat(alarm_time.replace('Z', '+00:00'))
+        if recurrence == "daily":
+            new_alarm = alarm_dt + timedelta(days=1)
+        elif recurrence == "weekly":
+            new_alarm = alarm_dt + timedelta(weeks=1)
+        elif recurrence == "monthly":
+            new_alarm = alarm_dt + timedelta(days=30)
+        else:
+            new_alarm = None
+        new_alarm_time = new_alarm.isoformat() if new_alarm else None
+    else:
+        new_alarm_time = None
+    
+    now = datetime.now(timezone.utc).isoformat()
+    new_task = {
+        "task_id": f"task_{uuid.uuid4().hex[:12]}",
+        "user_id": user_id,
+        "title": task["title"],
+        "description": task.get("description", ""),
+        "category_id": task.get("category_id"),
+        "priority": task.get("priority", "medium"),
+        "status": "pending",
+        "due_date": new_due_date,
+        "alarm_time": new_alarm_time,
+        "alarm_enabled": task.get("alarm_enabled", False),
+        "recurrence": recurrence,
+        "created_at": now,
+        "updated_at": now,
+        "completed_at": None
+    }
+    
+    await db.tasks.insert_one(new_task)
+    new_task.pop("_id", None)
+    return new_task
+
 @api_router.delete("/tasks/{task_id}")
 async def delete_task(task_id: str, request: Request):
     """Delete a task"""
