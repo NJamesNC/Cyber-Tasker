@@ -350,7 +350,7 @@ async def create_task(task: TaskCreate, request: Request):
     }
     
     await db.tasks.insert_one(new_task)
-    del new_task["_id"] if "_id" in new_task else None
+    new_task.pop("_id", None)
     
     return new_task
 
@@ -494,7 +494,7 @@ async def create_category(category: CategoryCreate, request: Request):
     }
     
     await db.categories.insert_one(new_category)
-    del new_category["_id"] if "_id" in new_category else None
+    new_category.pop("_id", None)
     
     return new_category
 
