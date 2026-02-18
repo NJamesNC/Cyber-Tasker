@@ -19,12 +19,16 @@ import { AlarmNotification } from '../components/AlarmNotification';
 import { DailyBonusCard } from '../components/DailyBonusCard';
 import { FocusMode } from '../components/FocusMode';
 import { TemplatesModal } from '../components/TemplatesModal';
+import { AnalyticsModal } from '../components/AnalyticsModal';
+import { CalendarModal } from '../components/CalendarModal';
+import { WeeklyReviewModal } from '../components/WeeklyReviewModal';
 import { Toaster } from '../components/ui/sonner';
 import { toast } from 'sonner';
 import { 
   Plus, LogOut, Zap, Target, Flame, Clock, 
   CheckCircle, Circle, PlayCircle, AlertTriangle,
-  User, Search, Filter, Bell, X, FileText, Crosshair, GripVertical
+  User, Search, Filter, Bell, X, FileText, Crosshair, GripVertical,
+  BarChart3, CalendarDays, Award
 } from 'lucide-react';
 import {
   DndContext,
