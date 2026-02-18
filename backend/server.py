@@ -422,9 +422,12 @@ async def create_task(task: TaskCreate, request: Request):
         "due_date": task.due_date,
         "alarm_time": task.alarm_time,
         "alarm_enabled": task.alarm_enabled,
+        "alarm_sound": task.alarm_sound or "default",
         "recurrence": task.recurrence,
         "subtasks": subtasks,
         "order": task.order if task.order is not None else next_order,
+        "shared_with": task.shared_with or [],
+        "shared_by": None,
         "created_at": now,
         "updated_at": now,
         "completed_at": None
