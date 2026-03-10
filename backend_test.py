@@ -12,7 +12,7 @@ import subprocess
 import time
 
 class NeonNexusAPITester:
-    def __init__(self, base_url="https://neon-taskforce.preview.emergentagent.com"):
+    def __init__(self, base_url="https://neon-hustle-1.preview.emergentagent.com"):
         self.base_url = base_url
         self.session_token = "demo_session_123456"  # Use existing test session
         self.user_id = None
